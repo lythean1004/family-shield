@@ -43,9 +43,9 @@
 
 **필요한 도메인: familyshield.kr (가비아)**
 
-- [ ] 가비아에서 도메인 구매
-- [ ] DNS 설정: A 레코드 → 101.79.8.126
-- [ ] DNS 전파 확인 (`nslookup familyshield.kr`)
+- [-] 가비아에서 도메인 구매 — 보관본, D36 이후 해당 없음(실제 배포는 operations.md)
+- [-] DNS 설정: A 레코드 → 101.79.8.126 — 보관본, D36 이후 해당 없음(실제 배포는 operations.md)
+- [-] DNS 전파 확인 (`nslookup familyshield.kr`) — 보관본, D36 이후 해당 없음(실제 배포는 operations.md)
 
 **예상 비용:** ~15,000원/년
 
@@ -129,9 +129,9 @@ sudo systemctl enable nginx
 sudo systemctl restart nginx
 ```
 
-- [ ] Nginx 설정 테스트: `sudo nginx -t`
-- [ ] HTTPS 접속 테스트: `curl https://familyshield.kr`
-- [ ] 방화벽 확인: `sudo firewall-cmd --list-services`
+- [-] Nginx 설정 테스트: `sudo nginx -t` — 보관본, D36 이후 해당 없음(실제 배포는 operations.md)
+- [-] HTTPS 접속 테스트: `curl https://familyshield.kr` — 보관본, D36 이후 해당 없음(실제 배포는 operations.md)
+- [-] 방화벽 확인: `sudo firewall-cmd --list-services` — 보관본, D36 이후 해당 없음(실제 배포는 operations.md)
 
 
 #### 2-3. 스킬 서버 배포 ⏳
@@ -160,7 +160,7 @@ NODE_ENV=production
 PORT=3000
 ```
 
-- [ ] 환경 변수 파일 생성 및 권한 600
+- [-] 환경 변수 파일 생성 및 권한 600 — 보관본, D36 이후 해당 없음(실제 배포는 operations.md)
 
 #### 2-4. systemd 서비스 설정 ⏳
 
@@ -173,9 +173,9 @@ sudo journalctl -u family-shield-skill -f
 
 #### 2-5. 카카오 오픈빌더 연결 ⏳
 
-- [ ] 스킬 URL: `https://familyshield.kr/api/kakao-skill`
-- [ ] 헤더: `x-skill-token`
-- [ ] 테스트 메시지 발송
+- [-] 스킬 URL: `https://familyshield.kr/api/kakao-skill` — 보관본, D36 이후 해당 없음(실제 배포는 operations.md)
+- [-] 헤더: `x-skill-token` — 보관본, D36 이후 해당 없음(실제 배포는 operations.md)
+- [-] 테스트 메시지 발송 — 보관본, D36 이후 해당 없음(실제 배포는 operations.md)
 
 ---
 
@@ -186,15 +186,15 @@ cd web && npm run build
 rsync -avz --delete dist/ fsops@101.79.8.126:/srv/family-shield/web/
 ```
 
-- [ ] 브라우저 접속: `https://familyshield.kr`
+- [-] 브라우저 접속: `https://familyshield.kr` — 보관본, D36 이후 해당 없음(실제 배포는 operations.md)
 
 ---
 
 ### 4. Auth 구현 (다음 단계)
 
-- [ ] Supabase Auth 설정
-- [ ] SMS 연동
-- [ ] RLS 활성화
+- [-] Supabase Auth 설정 — 보관본, D36 이후 해당 없음(실제 배포는 operations.md)
+- [-] SMS 연동 — 보관본, D36 이후 해당 없음(실제 배포는 operations.md)
+- [-] RLS 활성화 — 보관본, D36 이후 해당 없음(실제 배포는 operations.md)
 
 ---
 

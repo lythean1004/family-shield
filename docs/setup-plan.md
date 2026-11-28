@@ -84,33 +84,35 @@ PRD 17장 일정을 기준으로, **코드 없이 할 일 → 시안 → 구현*
 
 ## 3. 사전 configuration
 
+> 체크 표시 정리(2026-11-29): `[x]` 끝남, `[-]` 하지 않기로 함(주로 D36으로 Supabase·Vercel 폐기), `[~]` 일부만/남음. 서버 항목은 2026-11-29에 서버에서 읽기만 해서 확인했다.
+
 ### 3-1. GitHub
 
-- [ ] 공개/비공개 결정. 공개라면 개인정보가 든 문서(성명·연락처가 들어간 수행계획서)는 올리지 않음
-- [ ] Settings → Code security: **Secret scanning + Push protection** 켜기
-- [ ] Dependabot alerts 켜기
-- [ ] `main` 브랜치 보호(직접 push 금지, PR로만 병합)
-- [ ] `.gitignore`에 `.env*`, `supabase/.temp`, `.vercel` 포함 확인
+- [x] 공개/비공개 결정. 공개라면 개인정보가 든 문서(성명·연락처가 들어간 수행계획서)는 올리지 않음 — **공개 저장소로 결정. 개인정보 문서는 `private/`(gitignore)에만 둠**
+- [x] Settings → Code security: **Secret scanning + Push protection** 켜기 — **켜짐(2026-11-28 확인)**
+- [x] Dependabot alerts 켜기 — **2026-11-28 켬. 점검 결과는 security-deps-2026-11-28.md**
+- [-] `main` 브랜치 보호(직접 push 금지, PR로만 병합) — **하지 않기로 함(1인 개발·직접 푸시, 2026-11-28 결정)**
+- [x] `.gitignore`에 `.env*`, `supabase/.temp`, `.vercel` 포함 확인 — **`.env`·`.env.*` 포함 확인. supabase·vercel은 쓰지 않음**
 
 ### 3-2. Supabase
 
 **개발 중(1~3주차): 로컬**
-- [ ] Supabase CLI와 Docker Desktop 설치, `supabase init`으로 로컬 설정을 저장소에 둠(`supabase/` 폴더, 비밀값 제외)
-- [ ] 스키마·RLS·pg_cron 설정은 마이그레이션 파일로 관리 → 클라우드에 그대로 적용
-- [ ] 로컬 인증은 테스트용 전화번호/OTP로 진행(실제 문자 발송 없음)
-- [ ] Edge Functions 비밀값은 로컬 `supabase/functions/.env`(커밋 금지)
+- [-] Supabase CLI와 Docker Desktop 설치, `supabase init`으로 로컬 설정을 저장소에 둠(`supabase/` 폴더, 비밀값 제외) — **(D36 폐기) 로컬 시험은 PostgreSQL 16 컨테이너·서버 임시 DB로 대체**
+- [x] 스키마·RLS·pg_cron 설정은 마이그레이션 파일로 관리 → 클라우드에 그대로 적용 — **`db/migrations/` 파일로 관리, `node db/migrate.mjs`로 적용(pg_cron 대신 systemd 타이머)**
+- [-] 로컬 인증은 테스트용 전화번호/OTP로 진행(실제 문자 발송 없음) — **(D36 폐기) 전화번호 인증 없이 참여 코드·초대 코드 방식**
+- [-] Edge Functions 비밀값은 로컬 `supabase/functions/.env`(커밋 금지) — **(D36 폐기) 비밀값은 서버 /etc/family-shield/skill.env(600)**
 
 **배포 시점(4주차 11/10경~): 클라우드 프로젝트 생성 후 아래 설정**
-- [ ] 리전 서울, DB 비밀번호는 비밀번호 관리자에 보관
-- [ ] 로컬 마이그레이션 적용(`supabase db push`)
-- [ ] Auth: 이메일 가입 끄기, **휴대폰 인증만** 켜기. OTP 만료·재전송 간격·시간당 발송 한도 설정
-- [ ] Auth: CAPTCHA(hCaptcha 또는 Cloudflare Turnstile) 켜기 → 인증 문자 남용 방지
-- [ ] Auth: 세션 설정(JWT 1시간, 리프레시 토큰 재사용 감지 켬, 미사용 만료·사용자당 세션 하나는 요금제 지원 여부 확인)
-- [ ] Database: 모든 테이블 RLS 켬. 새 테이블은 RLS 없이는 만들지 않음
-- [ ] Edge Functions Secrets: `LLM_API_KEY`, `SMS_API_KEY`, `VAPID_PRIVATE_KEY`, `PHONE_HMAC_SECRET`, `URL_REPUTATION_API_KEY` (로컬 값과 다른 새 값으로 생성)
-- [ ] pg_cron: 10분마다 `purge_at` 지난 행 삭제
-- [ ] 백업 보존 기간 확인(0장 5번)
-- [ ] API 설정: 쓰지 않는 스키마 노출 끄기
+- [-] 리전 서울, DB 비밀번호는 비밀번호 관리자에 보관 — **(D36 폐기)**
+- [-] 로컬 마이그레이션 적용(`supabase db push`) — **(D36 폐기) 서버에서 deploy/remote/12-migrate.sh**
+- [-] Auth: 이메일 가입 끄기, **휴대폰 인증만** 켜기. OTP 만료·재전송 간격·시간당 발송 한도 설정 — **(D36 폐기) 휴대폰 인증 안 씀(실명·연락처 미수집)**
+- [-] Auth: CAPTCHA(hCaptcha 또는 Cloudflare Turnstile) 켜기 → 인증 문자 남용 방지 — **(D36 폐기) 참여 코드·횟수 제한으로 대체**
+- [-] Auth: 세션 설정(JWT 1시간, 리프레시 토큰 재사용 감지 켬, 미사용 만료·사용자당 세션 하나는 요금제 지원 여부 확인) — **(D36 폐기) 쿠키 세션(Node API)**
+- [x] Database: 모든 테이블 RLS 켬. 새 테이블은 RLS 없이는 만들지 않음 — **요청별 RLS 적용, 서버 임시 DB 통합 시험 25건 통과**
+- [-] Edge Functions Secrets: `LLM_API_KEY`, `SMS_API_KEY`, `VAPID_PRIVATE_KEY`, `PHONE_HMAC_SECRET`, `URL_REPUTATION_API_KEY` (로컬 값과 다른 새 값으로 생성) — **(D36 폐기) 서버 환경 파일(600)에 보관**
+- [x] pg_cron: 10분마다 `purge_at` 지난 행 삭제 — **systemd `family-shield-purge.timer`(10분마다)로 대체, 동작 확인 2026-11-29**
+- [x] 백업 보존 기간 확인(0장 5번) — **같은 VM `family-shield-backup.timer`(매일 03:30), 종료 때 파기(shutdown-plan.md)**
+- [-] API 설정: 쓰지 않는 스키마 노출 끄기 — **(D36 폐기)**
 
 ### 3-3. NCP VM (D29, 2026-10-26 Vercel에서 교체)
 
@@ -118,29 +120,29 @@ PRD 17장 일정을 기준으로, **코드 없이 할 일 → 시안 → 구현*
 
 아래는 이 프로젝트 배포용 추가 항목.
 
-- [ ] **NCP ACG**: 443·80만 전체 공개, 22는 운영자 IP만, **3000 삭제**
-- [ ] 도메인 확보 → A 레코드 101.79.8.126 → certbot으로 HTTPS 발급·자동 갱신
-- [ ] Nginx: `/api/kakao-skill`만 `127.0.0.1:3000`으로 프록시, 나머지는 `/srv/family-shield/web` 정적 파일 + `try_files $uri /index.html`
-- [ ] Nginx 보안 헤더: CSP, HSTS, `frame-ancestors 'none'`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `X-Content-Type-Options: nosniff`
-- [ ] Nginx: `client_max_body_size 64k`, `limit_req`, **요청 본문을 로그에 남기는 log_format 금지**, logrotate 7일
-- [ ] systemd: 스킬 서버 전용 사용자, `EnvironmentFile=/etc/family-shield/skill.env`, `NoNewPrivileges`·`ProtectSystem=strict` 등 하드닝, 자동 재시작
-- [ ] 배포 전 스냅샷, 배포 후 journald·Nginx 로그에 원문이 없는지 확인
-- [ ] 브라우저로 나가는 값은 **Supabase URL과 anon(publishable) 키뿐**
+- [x] **NCP ACG**: 443·80만 전체 공개, 22는 운영자 IP만, **3000 삭제** — **앱(3000)·DB(5432)는 127.0.0.1에서만 열림 확인(2026-11-29). 외부는 80·443·22**
+- [x] 도메인 확보 → A 레코드 101.79.8.126 → certbot으로 HTTPS 발급·자동 갱신 — **familyshield.kr, Let's Encrypt 자동 갱신(certbot-renew.timer)**
+- [x] Nginx: `/api/kakao-skill`만 `127.0.0.1:3000`으로 프록시, 나머지는 `/srv/family-shield/web` 정적 파일 + `try_files $uri /index.html` — **`/api/` 전체를 127.0.0.1:3000으로 프록시(웹 API 포함), 나머지는 정적 파일 + SPA 폴백**
+- [x] Nginx 보안 헤더: CSP, HSTS, `frame-ancestors 'none'`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `X-Content-Type-Options: nosniff` — **CSP(frame-ancestors 'none')·HSTS·nosniff·Referrer-Policy·X-Frame-Options 적용. Permissions-Policy는 없음(12/11 이후 검토)**
+- [x] Nginx: `client_max_body_size 64k`, `limit_req`, **요청 본문을 로그에 남기는 log_format 금지**, logrotate 7일 — **64k·쿼리 없는 로그 형식 적용. 횟수 제한은 Nginx limit_req 대신 앱(rate-limit.js)에서. logrotate는 기본(매일, 10개)**
+- [x] systemd: 스킬 서버 전용 사용자, `EnvironmentFile=/etc/family-shield/skill.env`, `NoNewPrivileges`·`ProtectSystem=strict` 등 하드닝, 자동 재시작 — **EnvironmentFile·NoNewPrivileges·ProtectSystem=strict·자동 재시작. 실행 사용자는 전용 계정이 아닌 fsops**
+- [~] 배포 전 스냅샷, 배포 후 journald·Nginx 로그에 원문이 없는지 확인 — **로그에 원문 없음은 확인. **NCP 스냅샷은 기록 없음 → 시험 전 운영자가 콘솔에서 1회 권장****
+- [x] 브라우저로 나가는 값은 **Supabase URL과 anon(publishable) 키뿐** — **D36 이후 브라우저로 나가는 키 없음(같은 도메인 쿠키 세션)**
 - [x] `/srv/family-shield/web`, `/srv/family-shield/skill`, `/etc/family-shield/skill.env`(root 소유 600) 생성 완료
-- [ ] Node 버전 상향(22 이상)은 **개발 완료 후** 진행(현재 v20.20.2, 사용자 결정 2026-10-26)
+- [-] Node 버전 상향(22 이상)은 **개발 완료 후** 진행(현재 v20.20.2, 사용자 결정 2026-10-26) — **v20.20.2 유지. 12/11 이후 검토(개발 완료 후 결정 그대로)**
 
 ### 3-4. 화면 구현 (D31)
 
-- [ ] docs/screen-spec.md 기준으로 화면 구현. 가짜 데이터로 먼저 만들고 Supabase 연결은 별도
-- [ ] CSS 변수 토큰을 먼저 정의하고 컴포넌트가 리터럴 값을 직접 쓰지 않도록
-- [ ] 글자·버튼 크기는 `[임시]` 값으로 시작, 테스트 가족 확인 뒤 수치 확정
+- [x] docs/screen-spec.md 기준으로 화면 구현. 가짜 데이터로 먼저 만들고 Supabase 연결은 별도 — **완료**
+- [x] CSS 변수 토큰을 먼저 정의하고 컴포넌트가 리터럴 값을 직접 쓰지 않도록 — **완료(대비 시험으로 고정)**
+- [~] 글자·버튼 크기는 `[임시]` 값으로 시작, 테스트 가족 확인 뒤 수치 확정 — **부모님 본문 30px로 정함. 테스트 가족 확인은 12/1~9 사용성 시험에서**
 
 ### 3-5. Claude Code
 
-- [ ] `docs/project.md`를 PRD v0.3 기준으로 갱신 (CLAUDE.md가 이 문서를 범위 기준으로 씀)
-- [ ] `.claude/settings.json`에 `.env*` 읽기 금지 권한 추가 (`Read(./.env*)` deny)
-- [ ] 개발 중에는 로컬 Supabase만 쓰므로 Supabase MCP 연결이 필요 없음. 클라우드 생성 후 연결한다면 **읽기 전용**으로, service_role 키는 Claude Code에 주지 않음
-- [ ] Vercel MCP는 필요할 때만 연결. 배포·삭제 같은 작업은 실행 전에 확인받기
+- [x] `docs/project.md`를 PRD v0.3 기준으로 갱신 (CLAUDE.md가 이 문서를 범위 기준으로 씀) — **PRD v0.5 기준으로 갱신됨**
+- [-] `.claude/settings.json`에 `.env*` 읽기 금지 권한 추가 (`Read(./.env*)` deny) — **파일 없음. 대신 CLAUDE.md 규칙(.env 읽지 않음)으로 운영**
+- [-] 개발 중에는 로컬 Supabase만 쓰므로 Supabase MCP 연결이 필요 없음. 클라우드 생성 후 연결한다면 **읽기 전용**으로, service_role 키는 Claude Code에 주지 않음 — **(D36 폐기)**
+- [-] Vercel MCP는 필요할 때만 연결. 배포·삭제 같은 작업은 실행 전에 확인받기 — **Vercel 쓰지 않음(D29)**
 
 ### 3-6. 키 생성과 보관
 
