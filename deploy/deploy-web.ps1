@@ -6,6 +6,10 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 Set-Location (Join-Path $repo 'web')
 
+# The operator contact is not in the repo or web/.env.local; set it in this shell before running:
+#   $env:VITE_OPERATOR_CONTACT = '<operator email>'
+if (-not $env:VITE_OPERATOR_CONTACT) { Write-Host 'VITE_OPERATOR_CONTACT is not set (privacy page would have no contact). Nothing deployed.'; exit 1 }
+
 Write-Host '== tests'
 node --test src/__tests__/*.test.js | Out-Null
 if ($LASTEXITCODE -ne 0) { Write-Host 'Web tests failed. Nothing deployed.'; exit 1 }
