@@ -74,6 +74,15 @@
   --fs-small:   1.5rem;   /* 24px = 16px × 1.5 */
 }
 
+/* ── 화면 맞추기: 글자 '보통' (2026-11-30) ─────────── */
+/* 30~40대 부모·만 14세 이상 본인용. html[data-text-size]는 main.jsx가 붙인다 */
+[data-text-size="normal"] .mode-parent {
+  --fs-body:    1.25rem;  /* 20px */
+  --fs-title:   1.75rem;  /* 28px */
+  --fs-verdict: 2.25rem;  /* 36px */
+  --fs-small:   1rem;     /* 16px */
+}
+
 /* ── 보호자 화면 — 기본값 그대로 ──────────────────── */
 .mode-guardian {
   /* :root 토큰과 같음 — 명시적으로 선언해 두면 나중에 바꾸기 쉬움 */

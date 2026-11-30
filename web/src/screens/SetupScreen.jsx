@@ -55,7 +55,7 @@ export default function SetupScreen() {
     {error && <p role="alert" className="screen-body">{error}</p>}
     {session===undefined && !error && <p role="status">연결 상태를 확인하고 있어요.</p>}
     {session===null && <form onSubmit={login} className="setup-form">
-      <label>사용하실 분<select value={role} onChange={e=>setRole(e.target.value)}><option value="parent">부모님</option><option value="guardian">보호자</option></select></label>
+      <label>사용하실 분<select value={role} onChange={e=>setRole(e.target.value)}><option value="parent">문자를 확인받을 분 (부모님·만 14세 이상 본인)</option><option value="guardian">함께 지켜볼 가족 (보호자)</option></select></label>
       <label>{role==='parent'?'보호자가 알려준 초대 코드':'운영자가 알려준 참여 코드'}<input inputMode="numeric" autoComplete="off" pattern="[0-9]{8}" maxLength={8} required value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,''))}/></label>
       <label className="setup-check"><input type="checkbox" checked={over14} onChange={e=>setOver14(e.target.checked)} required/>저는 만 14세 이상입니다.</label>
       <button className="action-btn action-btn--primary" disabled={busy || !over14 || code.length!==8}>가족 연결 시작</button>

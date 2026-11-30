@@ -749,3 +749,31 @@ html {
   .legal-table td:first-child::before { content: none; }
 }
 .service-period { margin: var(--sp-3) 0; padding: var(--sp-3); border: 1px solid currentColor; border-radius: 8px; line-height: 1.6; }
+
+/* ── 화면 맞추기 (2026-11-30): 글자 크기·고대비 ───── */
+.display-options {
+  margin-top: var(--sp-6);
+  padding: var(--sp-4) calc(var(--sp-4) - var(--card-edge));
+  background: var(--c-surface);
+  border: var(--card-edge) solid var(--c-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+.display-options__title { font-size: var(--fs-body); font-weight: 700; margin: 0 0 var(--sp-1); }
+.display-options__hint { font-size: var(--fs-small); color: var(--c-text-sub); margin: 0 0 var(--sp-4); }
+.display-options__label { font-size: var(--fs-small); font-weight: 700; margin: 0 0 var(--sp-2); }
+.display-options__seg { display: flex; gap: var(--sp-2); margin-bottom: var(--sp-4); }
+.display-options__size {
+  flex: 1;
+  min-height: var(--btn-min);
+  border: 2px solid var(--c-border);
+  border-radius: var(--radius-btn);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: inherit;
+  font-size: var(--fs-small);
+  font-weight: 700;
+  cursor: pointer;
+}
+.display-options__size--on { background: var(--c-action); border-color: var(--c-action); color: var(--c-action-text); }
+.display-options__size:focus-visible, .settings-toggle:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 3px; }

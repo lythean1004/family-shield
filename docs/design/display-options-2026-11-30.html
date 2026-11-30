@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>가족방패 화면 맞추기 시안 (2026-11-30)</title>
+<style>
+  /* 값은 web/src/index.css 토큰과 같다 */
+  body { margin: 0; padding: 40px; background: #dfe3ea; font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', system-ui, sans-serif; }
+  .board { display: flex; gap: 40px; align-items: flex-start; }
+  .phone { width: 390px; box-sizing: border-box; padding: 28px 22px 32px; border-radius: 36px; background: var(--c-bg); color: var(--c-text); line-height: 1.5; }
+  .cap { font-size: 15px; color: #4e5968; margin: 0 0 18px; font-weight: 700; }
+
+  .t-default { --c-bg:#f3f5f9; --c-surface:#ffffff; --c-text:#191f28; --c-sub:#4e5968; --c-action:#2a5bd7; --c-danger:#c0261f; --c-border:#7d8794; --edge:0px; --shadow:0 2px 10px rgba(25,31,40,.06); }
+  .t-high    { --c-bg:#ffffff; --c-surface:#ffffff; --c-text:#000000; --c-sub:#111418; --c-action:#0a3fbf; --c-danger:#a00000; --c-border:#111418; --edge:2px; --shadow:none; }
+  .s-large  { --fs-body:30px; --fs-title:42px; --fs-small:24px; --btn:64px; }
+  .s-normal { --fs-body:20px; --fs-title:28px; --fs-small:16px; --btn:56px; }
+
+  h1 { font-size: var(--fs-title); line-height: 1.25; margin: 0 0 12px; }
+  p.body { font-size: var(--fs-body); margin: 0 0 16px; }
+  .btn { display: block; width: 100%; min-height: var(--btn); margin: 0 0 12px; border-radius: 16px; font-size: var(--fs-body); font-weight: 700; border: var(--edge) solid var(--c-border); box-sizing: border-box; padding: 10px 16px; text-align: center; font-family: inherit; }
+  .primary { background: var(--c-action); color: #fff; }
+  .danger { background: var(--c-danger); color: #fff; }
+  .secondary { background: var(--c-surface); color: var(--c-action); border: 2px solid var(--c-action); }
+
+  .panel { background: var(--c-surface); border-radius: 22px; padding: 20px; box-shadow: var(--shadow); border: var(--edge) solid var(--c-border); margin-top: 8px; }
+  .panel h2 { font-size: var(--fs-body); margin: 0 0 4px; }
+  .panel .hint { font-size: var(--fs-small); color: var(--c-sub); margin: 0 0 14px; }
+  .label { font-size: var(--fs-small); font-weight: 700; margin: 0 0 8px; }
+  .seg { display: flex; gap: 8px; margin-bottom: 16px; }
+  .seg span { flex: 1; min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 14px; border: 2px solid var(--c-border); font-size: var(--fs-small); font-weight: 700; background: var(--c-surface); color: var(--c-text); }
+  .seg span.on { background: var(--c-action); border-color: var(--c-action); color: #fff; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .row b { font-size: var(--fs-small); }
+  .sw { width: 64px; height: 36px; border-radius: 999px; background: #c9cfd8; position: relative; flex: none; border: 2px solid var(--c-border); box-sizing: border-box; }
+  .sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; }
+  .sw.on { background: var(--c-action); border-color: var(--c-action); }
+  .sw.on::after { left: 31px; }
+
+  select, .field { display: block; width: 100%; min-height: 56px; border-radius: 14px; border: 2px solid var(--c-border); font-size: var(--fs-small); padding: 12px; box-sizing: border-box; background: var(--c-surface); color: var(--c-text); margin-bottom: 8px; }
+  .opt { border: 2px solid var(--c-border); border-radius: 14px; padding: 12px 14px; margin-bottom: 8px; font-size: var(--fs-small); }
+  .opt.on { border-color: var(--c-action); outline: 2px solid var(--c-action); }
+  .opt small { display: block; color: var(--c-sub); font-size: calc(var(--fs-small) * .85); }
+</style>
+</head>
+<body>
+<div class="board">
+
+  <!-- 1. 어르신 기본: 크게 + 기본 색 -->
+  <div class="phone t-default s-large">
+    <p class="cap">① 어르신·함께 보기 (기본값: 크게)</p>
+    <h1>의심 문자, 혼자 판단하지 마세요</h1>
+    <p class="body">카카오톡 '가족방패' 채널에 붙여 넣으세요.</p>
+    <span class="btn primary">공식 번호 보기</span>
+    <span class="btn danger">이미 눌렀거나 보냈어요</span>
+    <div class="panel">
+      <h2>화면 맞추기</h2>
+      <p class="hint">보는 분에게 맞게 고르세요. 이 기기에만 저장돼요.</p>
+      <p class="label">글자 크기</p>
+      <div class="seg"><span class="on">크게</span><span>보통</span></div>
+      <div class="row"><b>고대비로 보기</b><span class="sw"></span></div>
+    </div>
+  </div>
+
+  <!-- 2. 크게 + 고대비 -->
+  <div class="phone t-high s-large">
+    <p class="cap">② 크게 + 고대비 (눈이 침침할 때)</p>
+    <h1>의심 문자, 혼자 판단하지 마세요</h1>
+    <p class="body">카카오톡 '가족방패' 채널에 붙여 넣으세요.</p>
+    <span class="btn primary">공식 번호 보기</span>
+    <span class="btn danger">이미 눌렀거나 보냈어요</span>
+    <div class="panel">
+      <h2>화면 맞추기</h2>
+      <p class="hint">보는 분에게 맞게 고르세요. 이 기기에만 저장돼요.</p>
+      <p class="label">글자 크기</p>
+      <div class="seg"><span class="on">크게</span><span>보통</span></div>
+      <div class="row"><b>고대비로 보기</b><span class="sw on"></span></div>
+    </div>
+  </div>
+
+  <!-- 3. 보통 크기: 30~40대 부모, 14세 이상 자녀 -->
+  <div class="phone t-default s-normal">
+    <p class="cap">③ 보통 크기 (30~40대 부모, 14세 이상 본인)</p>
+    <h1>의심 문자, 혼자 판단하지 마세요</h1>
+    <p class="body">의심 문자를 받으면 카카오톡 '가족방패' 채널에 붙여 넣으세요.</p>
+    <p class="body">혼자 판단하지 말고 가족과 같이 확인해요.</p>
+    <span class="btn primary">공식 번호 보기</span>
+    <span class="btn danger">이미 눌렀거나 보냈어요</span>
+    <span class="btn secondary">예시 보기</span>
+    <span class="btn secondary">오늘의 퀴즈 (연습)</span>
+    <div class="panel">
+      <h2>화면 맞추기</h2>
+      <p class="hint">보는 분에게 맞게 고르세요. 이 기기에만 저장돼요.</p>
+      <p class="label">글자 크기</p>
+      <div class="seg"><span>크게</span><span class="on">보통</span></div>
+      <div class="row"><b>고대비로 보기</b><span class="sw"></span></div>
+    </div>
+  </div>
+
+  <!-- 4. 가족 연결: 누가 쓰는지 -->
+  <div class="phone t-default s-normal">
+    <p class="cap">④ 가족 연결: 사용하실 분</p>
+    <h1>가족 연결과 동의 설정</h1>
+    <p class="label">사용하실 분</p>
+    <div class="opt on">문자를 확인받을 분<small>부모님, 또는 만 14세 이상 본인</small></div>
+    <div class="opt">함께 지켜볼 가족 (보호자)<small>자녀·배우자 등. 참여 코드가 필요해요</small></div>
+    <p class="label" style="margin-top:16px">보호자가 알려준 초대 코드</p>
+    <div class="field">8자리 숫자</div>
+    <p class="hint" style="font-size:var(--fs-small);color:var(--c-sub)">만 14세 미만은 쓸 수 없어요.</p>
+    <span class="btn primary">연결하기</span>
+  </div>
+
+</div>
+</body>
+</html>

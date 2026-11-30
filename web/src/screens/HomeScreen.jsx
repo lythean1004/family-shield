@@ -2,16 +2,14 @@
  * H0. 홈 /
  * 소개 + 입구 안내. 로그인 없이 공개.
  */
-import { useContext } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ContrastContext } from '../data/contrast-pref.js'
 import ActionButton from '../components/ActionButton.jsx'
+import DisplayOptions from '../components/DisplayOptions.jsx'
 import NoLinkFooter from '../components/NoLinkFooter.jsx'
 import { SERVICE_PERIOD_NOTICE } from '../data/legal.js'
 
 export default function HomeScreen() {
   const navigate = useNavigate()
-  const { highContrast, toggleContrast } = useContext(ContrastContext)
   return (
     <main id="main" className="mode-parent">
       <header className="home-intro">
@@ -39,12 +37,10 @@ export default function HomeScreen() {
         </ActionButton>
       </div>
       <p className="screen-body service-period" role="note">{SERVICE_PERIOD_NOTICE}</p>
+      <DisplayOptions />
       {/* 설정은 맨 위 [메뉴]에도 있다 */}
       <p className="screen-body home-settings">
         <button type="button" className="text-link" onClick={() => navigate('/settings')}>설정</button>
-        <button type="button" className="text-link" aria-pressed={highContrast} onClick={toggleContrast}>
-          {highContrast ? '기본 화면으로 보기' : '고대비로 보기'}
-        </button>
       </p>
       <NoLinkFooter />
     </main>
