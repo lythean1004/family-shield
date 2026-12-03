@@ -10,6 +10,8 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import VerdictBanner from '../components/VerdictBanner.jsx'
+import FlowSteps from '../components/FlowSteps.jsx'
+import LevelMeter from '../components/LevelMeter.jsx'
 import ActionButton from '../components/ActionButton.jsx'
 import Warning112 from '../components/Warning112.jsx'
 import LimitNotice from '../components/LimitNotice.jsx'
@@ -59,6 +61,8 @@ export default function AnswerScreen() {
 
   return (
     <main id="main" className="mode-parent">
+      <FlowSteps current={3} />
+      <LevelMeter level={key} />
       <VerdictBanner level={key} />
 
       {/* F5-3: 링크·일반 문자 확인 답변 */}

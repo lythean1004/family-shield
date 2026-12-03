@@ -28,20 +28,15 @@ export default function HomeScreen() {
         <ActionButton variant="danger" onClick={() => navigate('/help')}>
           이미 눌렀거나 보냈어요
         </ActionButton>
-        <ActionButton variant="secondary" onClick={() => navigate('/demo')}>
-          예시 보기
-        </ActionButton>
-        {/* F7: 연습 모드 */}
-        <ActionButton variant="secondary" onClick={() => navigate('/quiz')}>
-          오늘의 퀴즈 (연습)
-        </ActionButton>
       </div>
-      <p className="screen-body service-period" role="note">{SERVICE_PERIOD_NOTICE}</p>
-      <DisplayOptions />
-      {/* 설정은 맨 위 [메뉴]에도 있다 */}
-      <p className="screen-body home-settings">
+      {/* 덜 급한 것은 글 링크로: 큰 버튼은 두 개만 */}
+      <p className="home-links">
+        <button type="button" className="text-link" onClick={() => navigate('/demo')}>예시 보기</button>
+        <button type="button" className="text-link" onClick={() => navigate('/quiz')}>오늘의 퀴즈 (연습)</button>
         <button type="button" className="text-link" onClick={() => navigate('/settings')}>설정</button>
       </p>
+      <DisplayOptions />
+      <p className="screen-body service-period" role="note">{SERVICE_PERIOD_NOTICE}</p>
       <NoLinkFooter />
     </main>
   )

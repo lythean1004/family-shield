@@ -1,24 +1,30 @@
-/* 시안 B 맑은 블루 · 색과 모양은 docs/screen-spec.md 2장과 같이 관리한다. */
+/* 색과 모양은 docs/screen-spec.md 2장과 같이 관리한다. 색은 2026-12-03 톤 믹스(Figma 개선안). */
 /* Q3 결정(2026-10-26): 부모님 화면은 일반 크기 150% 기준. 보호자는 일반 크기. */
 
 /* ── 색 토큰 ──────────────────────────────────────── */
 :root {
-  --c-bg:          #f3f5f9;
+  /* 톤 믹스(2026-12-03): Pantone 기준의 차분한 조합. 값은 화면용 근사값이다.
+     바탕 Cloud Dancer, 누르는 곳 Classic Blue, 위험 True Red, 주의 Marigold, 확인 필요 Cerulean.
+     테두리는 Ultimate Gray(#939597)가 바탕과 3:1이 안 돼 한 단계 어둡게 쓴다. */
+  --c-bg:          #f0eee9;
   --c-surface:     #ffffff;
-  --c-bg-raised:   #e8ecf3;
-  --c-border:      #7d8794; /* 입력·스위치 등 조작 경계 */
-  --c-border-soft: #e3e7ee; /* 장식용 구분선 */
-  --c-text:        #191f28;
-  --c-text-sub:    #4e5968;
-  --c-action:      #2a5bd7;
+  --c-bg-raised:   #e4e1d9;
+  --c-border:      #6e7275; /* 입력·스위치 등 조작 경계 */
+  --c-border-soft: #dad7cf; /* 장식용 구분선 */
+  --c-text:        #1b2430;
+  --c-text-sub:    #4a5562;
+  --c-action:      #0f4c81;
   --c-action-text: #ffffff;
-  --c-danger:      #c0261f;
-  --c-danger-bg:   #fdecec;
-  --c-caution:     #9a5300;
-  --c-caution-bg:  #fff3e0;
-  --c-check:       #2a57c7;
-  --c-check-bg:    #e8efff;
-  --c-focus:       #2a5bd7;
+  --c-danger:      #bf1932;
+  --c-danger-bg:   #fbedee;
+  --c-caution:     #7a4a00;
+  --c-caution-bg:  #fdf1df;
+  --c-caution-fill: #fdac53; /* 단계 표시의 주의 칸 */
+  --c-caution-on:  #3a2600;
+  --c-check:       #0f4c81;
+  --c-check-bg:    #e6eef6;
+  --c-check-fill:  #98b4d4; /* 단계 표시의 확인 필요 칸 */
+  --c-focus:       #0f4c81;
 
   /* ── 간격 토큰 ─────────────────────────────────── */
   /* 참조: elayadesign landing-page-design B2 간격 표. 이 값들만 쓴다 */
@@ -144,8 +150,11 @@ main {
   --c-danger-bg:   #ffffff;
   --c-caution:     #7a3d00;
   --c-caution-bg:  #ffffff;
+  --c-caution-fill: #ffffff;
+  --c-caution-on:  #000000;
   --c-check:       #0a3fbf;
   --c-check-bg:    #ffffff;
+  --c-check-fill:  #ffffff;
   --c-focus:       #0a3fbf;
   --shadow-card: none;
   --card-edge: 2px;

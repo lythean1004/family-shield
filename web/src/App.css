@@ -777,3 +777,161 @@ html {
 }
 .display-options__size--on { background: var(--c-action); border-color: var(--c-action); color: var(--c-action-text); }
 .display-options__size:focus-visible, .settings-toggle:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 3px; }
+
+/* ── 2026-12-03 개선안: 단계 표시·진행 표시·아래 고정 버튼 ─────────── */
+/* 단계 3칸: 색 + 위치 + 모양. 켜진 칸만 색을 채운다 */
+.level-meter {
+  list-style: none;
+  display: flex;
+  gap: var(--sp-2);
+  margin: 0 0 var(--sp-3);
+  padding: 0;
+}
+.level-meter__seg {
+  flex: 0 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-height: var(--touch-min);
+  padding: var(--sp-1) var(--sp-3);
+  border: 2px solid var(--c-border-soft);
+  border-radius: var(--radius-inner);
+  background: var(--c-surface);
+  color: var(--c-text-sub);
+  font-size: var(--fs-small);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.level-meter__seg--on { flex: 1 1 auto; font-weight: 700; border-color: currentColor; }
+.level-meter__seg--on.level-meter__seg--danger  { background: var(--c-danger); color: var(--c-action-text); border-color: var(--c-danger); }
+.level-meter__seg--on.level-meter__seg--caution { background: var(--c-caution-fill); color: var(--c-caution-on); border-color: var(--c-caution-on); }
+.level-meter__seg--on.level-meter__seg--check   { background: var(--c-check-fill); color: var(--c-text); border-color: var(--c-text); }
+.level-meter__shape { flex: none; width: 1.1em; height: 1.1em; fill: currentColor; }
+[data-contrast="high"] .level-meter__seg--on { border-width: 4px; }
+[data-contrast="high"] .level-meter__seg--on.level-meter__seg--danger { background: var(--c-danger); color: var(--c-action-text); }
+.dashboard-card .level-meter { margin: 0; flex: 1; }
+
+/* 가족 확인 3단계 */
+.flow-steps {
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin: 0 0 var(--sp-3);
+  padding: 0;
+}
+.flow-steps__item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-1);
+  color: var(--c-text-sub);
+  font-size: var(--fs-small);
+  line-height: 1.25;
+  text-align: center;
+}
+.flow-steps__dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5em;
+  height: 1.5em;
+  border: 2px solid var(--c-border);
+  border-radius: 50%;
+  background: var(--c-surface);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.flow-steps__item--now { color: var(--c-action); font-weight: 700; }
+.flow-steps__item--now .flow-steps__dot { background: var(--c-action); border-color: var(--c-action); color: var(--c-action-text); }
+.flow-steps__item--done .flow-steps__dot { background: var(--c-check-bg); border-color: var(--c-action); color: var(--c-action); }
+
+/* 지금 할 일: 결과에서 가장 크게 읽히는 한 문장 */
+.todo-card {
+  margin: 0 0 var(--sp-4);
+  padding: var(--sp-4);
+  background: var(--c-surface);
+  border: 2px solid var(--c-border-soft);
+  border-radius: var(--radius-card);
+}
+[data-contrast="high"] .todo-card { border-color: var(--c-border); }
+.todo-card__title { margin: 0 0 var(--sp-1); font-size: var(--fs-small); font-weight: 700; color: var(--c-action); }
+.todo-card__text { margin: 0; font-size: var(--fs-body); font-weight: 700; line-height: 1.35; text-wrap: balance; }
+
+/* 가장 중요한 버튼 + 112: 아직 화면 아래에 있으면 바닥에 붙어 보인다 */
+.action-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  align-items: stretch;
+  gap: var(--sp-3);
+  margin: var(--sp-4) calc(-1 * var(--sp-4)) 0;
+  padding: var(--sp-3) var(--sp-4) calc(var(--sp-3) + env(safe-area-inset-bottom, 0px));
+  background: var(--c-bg);
+  border-top: 2px solid var(--c-border-soft);
+}
+[data-contrast="high"] .action-bar { border-top-color: var(--c-border); }
+.action-bar .action-btn { flex: 1; margin: 0; padding-inline: var(--sp-3); }
+.action-bar__call {
+  flex: none;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 5.5rem;
+  min-height: var(--btn-min);
+  padding: var(--sp-1) var(--sp-3);
+  border: 2px solid var(--c-danger);
+  border-radius: var(--radius-btn);
+  background: var(--c-surface);
+  color: var(--c-danger);
+  text-decoration: none;
+  line-height: 1.1;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.action-bar__call:active { transform: scale(0.98); }
+.action-bar__call-number { font-size: var(--fs-body); font-weight: 700; }
+.action-bar__call-name { font-size: var(--fs-small); }
+@media print { .action-bar { position: static; } }
+
+/* 홈: 덜 급한 것은 글 링크 */
+.home-links { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-2) var(--sp-6); margin: var(--sp-4) 0 0; }
+
+/* 맨 위 글자 크기 바꾸기 */
+.top-nav__right { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.top-nav__size {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-height: var(--btn-min);
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--card-edge) solid var(--c-border);
+  border-radius: var(--radius-pill);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font-family: inherit;
+  font-size: var(--fs-small);
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.top-nav__size:active { transform: scale(0.98); }
+.top-nav__home, .top-nav__toggle { padding-inline: var(--sp-3); }
+
+/* 보호자: 카드에서 바로 답하기 */
+.dashboard-card__reply { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-3); }
+.dashboard-card__reply .action-btn + .action-btn { margin-top: 0; }
+.dashboard-card__q { margin: 0; font-size: var(--fs-title); font-weight: 700; }
+.dashboard-card__note { margin: 0; font-size: var(--fs-small); color: var(--c-text-sub); }
+/* 맨 위 버튼 세 개가 좁은 화면(360px)·큰 글씨에서도 한 줄에 들어가게 */
+.top-nav__bar { gap: var(--sp-2); padding-inline: var(--sp-2); }
+.top-nav__home, .top-nav__toggle, .top-nav__size { padding-inline: var(--sp-2); }
+.top-nav__size { padding-inline: var(--sp-3); }
+.dashboard-card__time { white-space: nowrap; }
+.dashboard-card__row { flex-wrap: wrap; }
+@media (max-width: 400px) { .top-nav__icon { display: none; } }

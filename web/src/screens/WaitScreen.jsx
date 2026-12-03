@@ -11,6 +11,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import ActionButton from '../components/ActionButton.jsx'
 import NoLinkFooter from '../components/NoLinkFooter.jsx'
+import FlowSteps from '../components/FlowSteps.jsx'
 import { formatTime, POLL_MS, SLOW_ANSWER_MS } from '../data/confirm.js'
 import { canReportOriginalCall, getCurrentRequest } from '../data/session.js'
 
@@ -71,6 +72,7 @@ export default function WaitScreen() {
 
   return (
     <main id="main" className="mode-parent">
+      <FlowSteps current={2} />
       <p className="wait-warning" role="alert">
         답이 올 때까지 링크를 누르거나 돈을 보내지 마세요.
       </p>

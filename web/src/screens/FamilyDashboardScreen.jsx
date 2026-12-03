@@ -6,7 +6,7 @@
  */
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import VerdictBanner from '../components/VerdictBanner.jsx'
+import LevelMeter from '../components/LevelMeter.jsx'
 import ActionButton from '../components/ActionButton.jsx'
 import NoLinkFooter from '../components/NoLinkFooter.jsx'
 import { confirmStore, DEV_FAMILY, formatTime, ANSWERS, ANSWERS_LINK, REQUEST_TYPES } from '../data/confirm.js'
@@ -27,6 +27,16 @@ export default function FamilyDashboardScreen() {
   const { parent } = DEV_FAMILY
   const [requests, setRequests] = useState([])
   const [error,setError] = useState('')
+  const [sendingId,setSendingId] = useState(null)
+
+  // 2026-12-03 개선안: 요청을 열지 않고 카드에서 바로 답한다(2번 → 1번).
+  // ‘제가 보냈어요’는 한 번 더 묻는 단계가 있어 원래 화면에서만 답한다.
+  const answer = async (req, a) => {
+    if (sendingId) return
+    setSendingId(req.id); setError('')
+    try { await confirmStore.respond(req.id, a); navigate(`/family/req/${req.id}/done`) }
+    catch (e) { setError(e.message) } finally { setSendingId(null) }
+  }
 
   useEffect(() => {
     const load = async () => {
@@ -54,7 +64,7 @@ export default function FamilyDashboardScreen() {
           {requests.map((req) => (
             <li key={req.id} className="dashboard-card">
               <div className="dashboard-card__row">
-                <VerdictBanner level={levelKey(req.summary.level)} />
+                <LevelMeter level={levelKey(req.summary.level)} />
                 <span className="dashboard-card__time tabular">{formatTime(req.sentAt)}</span>
               </div>
               <div className="dashboard-card__meta">
@@ -65,9 +75,26 @@ export default function FamilyDashboardScreen() {
                 <p className="dashboard-card__answer">
                   ✓ {ANSWER_LABEL[req.answer] ?? req.answer}
                 </p>
+              ) : req.state==='pending' && req.canRespond ? (
+                <div className="dashboard-card__reply">
+                  <p className="dashboard-card__q">
+                    {req.requestType === REQUEST_TYPES.LINK_CHECK ? '어떻게 할까요?' : '이 문자를 보냈나요?'}
+                  </p>
+                  {req.requestType === REQUEST_TYPES.LINK_CHECK ? <>
+                    <ActionButton disabled={sendingId===req.id} onClick={() => answer(req, ANSWERS_LINK.DONT_PRESS)}>누르지 마세요</ActionButton>
+                    <ActionButton variant="secondary" disabled={sendingId===req.id} onClick={() => answer(req, ANSWERS_LINK.WILL_CALL)}>제가 전화할게요</ActionButton>
+                  </> : <>
+                    <ActionButton disabled={sendingId===req.id} onClick={() => answer(req, ANSWERS.NOT_SENT)}>보낸 적 없어요</ActionButton>
+                    <ActionButton variant="secondary" disabled={sendingId===req.id} onClick={() => answer(req, ANSWERS.WILL_CALL)}>지금 {parent.title}께 전화할게요</ActionButton>
+                  </>}
+                  <Link to={`/family/req/${req.id}`} className="dashboard-card__pending">
+                    다른 답 고르기 · 자세히 보기
+                  </Link>
+                  <p className="dashboard-card__note">문자 원문은 오지 않아요. 단계와 신호만 보여요.</p>
+                </div>
               ) : req.state==='pending' ? (
                 <Link to={`/family/req/${req.id}`} className="dashboard-card__pending">
-                  미응답 — 여기를 눌러 답하기
+                  미응답 — 여기를 눌러 보기
                 </Link>
               ) : <p>{req.state==='cancelled'?'취소된 요청':'시간이 지난 요청'}</p>}
             </li>

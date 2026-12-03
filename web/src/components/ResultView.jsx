@@ -1,6 +1,7 @@
 /**
  * ResultView — P4 판별 결과 본문. P4(/check/result)와 D1 데모가 같이 쓴다(screen-spec D1).
- * 순서: 판정 → 이유 → 지금 할 일 → 행동 → 한계 (screen-spec 5장 P4)
+ * 순서: 단계 표시 → 판정 → 지금 할 일 → 이유 → 행동 → 한계 (2026-12-03 개선안: 할 일을 위로,
+ *   가장 중요한 버튼과 112는 화면 아래에 붙여 스크롤 없이 누른다)
  *
  * result: core pipeline analyze() 출력 모양
  *   { level, signals_final, impersonation_type, impersonated_relation,
@@ -13,6 +14,8 @@
  */
 import { useNavigate } from 'react-router-dom'
 import VerdictBanner from './VerdictBanner.jsx'
+import LevelMeter from './LevelMeter.jsx'
+import FlowSteps from './FlowSteps.jsx'
 import SignalList from './SignalList.jsx'
 import Warning112 from './Warning112.jsx'
 import LimitNotice, { LIMIT_NOTICE } from './LimitNotice.jsx'
@@ -63,12 +66,34 @@ export default function ResultView({
     LIMIT_NOTICE, // 화면과 같은 project.md 문장(2026-11-11 결정 B)
   ].join(' ')
 
+  // 가족에게 물어볼 수 있는 결과에서만 3단계 진행 표시를 보여 준다
+  const canAskFamily = hasFamilyConsent && (key !== 'danger' || type === 'family')
+  const primary = key === 'danger'
+    ? (type === 'family' && hasFamilyConsent
+      ? { label: `${who}에게 진짜인지 물어보기`, onClick: askFamily }
+      : { label: '공식 번호로 직접 확인', onClick: toContacts })
+    : key === 'caution' && hasFamilyConsent
+      ? { label: '가족에게 물어보기', onClick: askFamily }
+      : { label: '공식 번호 보기', onClick: toContacts }
+
   return (
     <>
+      {canAskFamily && <FlowSteps current={1} />}
+      <LevelMeter level={key} />
       <div className="verdict-row">
         <VerdictBanner level={key} description={verdictDescription(result.level, type)} />
         <SpeakButton text={speakText} />
       </div>
+
+      {key !== 'check' && (
+        <section className="todo-card" aria-labelledby="todo-title">
+          <h2 className="todo-card__title" id="todo-title">지금 할 일</h2>
+          <p className="todo-card__text">
+            {key === 'danger' ? '링크를 누르지 말고, 돈을 보내지 마세요.' : '링크를 누르지 마세요.'}
+          </p>
+        </section>
+      )}
+      {key === 'danger' && <Warning112 />}
 
       {/* D49: 확인 필요 + 링크가 모두 공식 주소면 그렇다고 알려 준다(‘안전’ 표현은 쓰지 않음) */}
       {key === 'check' && result.signals_final?.includes('SIG_OFFICIAL_LINK') && (
@@ -91,50 +116,34 @@ export default function ResultView({
       {/* 동의 전·거절·건강정보: 단계와 관계없이 카카오 답과 같은 문장 */}
       {stateNotice && <p className="screen-body ai-state">{stateNotice}</p>}
 
-      {key === 'danger' && (
-        <>
-          <p className="screen-body"><strong>링크를 누르지 말고, 돈을 보내지 마세요.</strong></p>
-          <Warning112 />
-        </>
-      )}
-      {key === 'caution' && (
-        <p className="screen-body"><strong>링크를 누르지 마세요.</strong></p>
-      )}
+      {/* 가장 중요한 버튼과 112: 화면 아래에 붙는다(스크롤해 내려가면 제자리에 놓인다) */}
+      <div className="action-bar">
+        <ActionButton variant="primary" onClick={primary.onClick}>{primary.label}</ActionButton>
+        {key === 'danger' && (
+          <a className="action-bar__call" href={`tel:${POLICE.number.replace(/[^0-9]/g, '')}`} aria-label={`${POLICE.name} ${POLICE.number} 전화`}>
+            <span className="action-bar__call-number tabular">{POLICE.number}</span>
+            <span className="action-bar__call-name">{POLICE.name}</span>
+          </a>
+        )}
+      </div>
 
       <div className="screen-actions">
         {key === 'danger' && (
           <>
-            {type === 'family' && hasFamilyConsent ? (
-              <ActionButton variant="primary" onClick={askFamily}>
-                {who}에게 진짜인지 물어보기
-              </ActionButton>
-            ) : (
-              <ActionButton variant="primary" onClick={toContacts}>
-                공식 번호로 직접 확인
-              </ActionButton>
-            )}
             <CallButton name={`${POLICE.name}에 전화`} number={POLICE.number} source={sourceText()} />
             <ActionButton variant="secondary" onClick={toHelp}>이미 눌렀거나 보냈어요</ActionButton>
           </>
         )}
         {key === 'caution' && (
           <>
-            {hasFamilyConsent ? (
-              <ActionButton variant="primary" onClick={askFamily}>가족에게 물어보기</ActionButton>
-            ) : null}
-            <ActionButton variant={hasFamilyConsent ? 'secondary' : 'primary'} onClick={toContacts}>
-              공식 번호 보기
-            </ActionButton>
+            {hasFamilyConsent && (
+              <ActionButton variant="secondary" onClick={toContacts}>공식 번호 보기</ActionButton>
+            )}
             <ActionButton variant="secondary" onClick={toHelp}>이미 눌렀거나 보냈어요</ActionButton>
           </>
         )}
-        {key === 'check' && (
-          <>
-            <ActionButton variant="primary" onClick={toContacts}>공식 번호 보기</ActionButton>
-            {hasFamilyConsent && (
-              <ActionButton variant="secondary" onClick={askFamily}>가족에게 물어보기</ActionButton>
-            )}
-          </>
+        {key === 'check' && hasFamilyConsent && (
+          <ActionButton variant="secondary" onClick={askFamily}>가족에게 물어보기</ActionButton>
         )}
       </div>
 

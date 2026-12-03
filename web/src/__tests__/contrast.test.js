@@ -37,6 +37,12 @@ const PAIRS = [
   ['위험 화면 버튼 흰 글자', 'c-action-text', 'c-danger', 4.5],
   ['주의', 'c-caution', 'c-caution-bg', 4.5],
   ['확인 필요', 'c-check', 'c-check-bg', 4.5],
+  // 단계 표시(2026-12-03): 켜진 칸의 글자
+  ['단계 표시 위험 칸', 'c-action-text', 'c-danger', 4.5],
+  ['단계 표시 주의 칸', 'c-caution-on', 'c-caution-fill', 4.5],
+  ['단계 표시 확인 필요 칸', 'c-text', 'c-check-fill', 4.5],
+  ['단계 표시 꺼진 칸', 'c-text-sub', 'c-surface', 4.5],
+  ['아래 고정 줄의 112', 'c-danger', 'c-surface', 4.5],
   ['초점 테두리', 'c-focus', 'c-bg', 3],
   // 비텍스트 대비 (WCAG 1.4.11): 버튼·입력창·카드 테두리가 배경과 구분되어야 한다
   ['테두리(배경)', 'c-border', 'c-bg', 3],
