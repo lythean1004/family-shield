@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom'
 import ActionButton from '../components/ActionButton.jsx'
 import NoLinkFooter from '../components/NoLinkFooter.jsx'
 import SpeakButton from '../components/SpeakButton.jsx'
+import QRCode from 'qrcode'
 import { api, getSession } from '../data/api.js'
+import { buildInviteUrl, readSetupHash, INVITE_SHARE_TEXT } from '../data/invite.js'
 import { SERVICE_PERIOD_NOTICE } from '../data/legal.js'
 import { CONSENT_STEPS, CONSENT_VERSION, emptySelection, selectAll, setChoice, isComplete, consentPlan, comprehensionQuestion, quizQueue } from '../data/consent.js'
 export { CONSENT_VERSION }
@@ -20,8 +22,44 @@ export default function SetupScreen() {
   const [selection,setSelection] = useState(emptySelection())
   const [open,setOpen] = useState(null)
   const [quiz,setQuiz] = useState(null) // null | { queue, idx, retry } | 'done'
+  const [invited,setInvited] = useState(false) // 링크·QR로 들어왔으면 그 역할('parent' | 'guardian')
+  const [qr,setQr] = useState('')
+  const [shareNote,setShareNote] = useState('')
   const refresh = async () => { const s=await getSession(); setSession(s); return s }
-  useEffect(() => { refresh().catch(e=>setError(e.message)) },[])
+  useEffect(() => {
+    const takeInvite = () => {
+      const fromLink = readSetupHash(window.location.hash)
+      if (!fromLink) return
+      setRole(fromLink.role); setCode(fromLink.code); setInvited(fromLink.role)
+      // 주소창과 방문 기록에 코드가 남지 않게 지운다
+      window.history.replaceState(null, '', window.location.pathname + window.location.search)
+    }
+    takeInvite()
+    // 이미 이 화면을 연 상태에서 초대 링크를 눌러도 코드를 받는다
+    window.addEventListener('hashchange', takeInvite)
+    refresh().catch(e=>setError(e.message))
+    return () => window.removeEventListener('hashchange', takeInvite)
+  },[])
+  const inviteUrl = invite ? buildInviteUrl(window.location.origin, invite.code) : ''
+  useEffect(() => {
+    setShareNote('')
+    if (!inviteUrl) { setQr(''); return }
+    let live = true
+    // QR은 휴대폰 안에서 만든다(외부 QR 서비스로 코드를 보내지 않음)
+    QRCode.toDataURL(inviteUrl, { errorCorrectionLevel: 'M', margin: 2, width: 280 }).then(u=>{ if (live) setQr(u) }).catch(()=>setQr(''))
+    return () => { live = false }
+  },[inviteUrl])
+  const shareInvite = async () => {
+    setShareNote('')
+    try {
+      // 휴대폰은 공유 창(카카오톡·문자 고르기), PC는 링크 복사(심사위원이 다른 창에 붙여 넣기 쉽게)
+      if (navigator.share && window.matchMedia?.('(pointer: coarse)').matches) { await navigator.share({ title: '가족방패 초대', text: INVITE_SHARE_TEXT, url: inviteUrl }); return }
+      await navigator.clipboard.writeText(`${INVITE_SHARE_TEXT}\n${inviteUrl}`)
+      setShareNote('초대 링크를 복사했어요. 카카오톡이나 문자 창에 붙여 넣어 보내세요.')
+    } catch (e) {
+      if (e?.name !== 'AbortError') setShareNote('fallback')
+    }
+  }
   const run = async (fn) => { setBusy(true);setError('');try{await fn()}catch(e){setError(e.message)}finally{setBusy(false)} }
   const parentCircle = session?.circles.find(c=>c.isParent)
   const latest = item => session?.consents.find(c=>c.circleId===parentCircle?.id && c.item===item)
@@ -55,6 +93,8 @@ export default function SetupScreen() {
     {error && <p role="alert" className="screen-body">{error}</p>}
     {session===undefined && !error && <p role="status">연결 상태를 확인하고 있어요.</p>}
     {session===null && <form onSubmit={login} className="setup-form">
+      {invited==='parent' && role==='parent' && <div role="status" className="screen-body"><p><strong>가족이 보낸 초대로 들어오셨어요.</strong></p><p>초대 코드는 이미 들어가 있어요. 아래 “만 14세 이상”에 체크하고 [가족 연결 시작]을 눌러 주세요.</p></div>}
+      {invited==='guardian' && role==='guardian' && <div role="status" className="screen-body"><p><strong>보호자 등록 링크로 들어오셨어요.</strong></p><p>참여 코드는 이미 들어가 있어요. 아래 “만 14세 이상”에 체크하고 [가족 연결 시작]을 눌러 주세요.</p></div>}
       <label>사용하실 분<select value={role} onChange={e=>setRole(e.target.value)}><option value="parent">문자를 확인받을 분 (부모님·만 14세 이상 본인)</option><option value="guardian">함께 지켜볼 가족 (보호자)</option></select></label>
       <label>{role==='parent'?'보호자가 알려준 초대 코드':'운영자가 알려준 참여 코드'}<input inputMode="numeric" autoComplete="off" pattern="[0-9]{8}" maxLength={8} required value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,''))}/></label>
       <label className="setup-check"><input type="checkbox" checked={over14} onChange={e=>setOver14(e.target.checked)} required/>저는 만 14세 이상입니다.</label>
@@ -65,7 +105,16 @@ export default function SetupScreen() {
       <p className="screen-body">부모님과 함께 있을 때 코드를 알려드리세요. 부모님 휴대폰에서 직접 동의해 주세요.</p>
       <label>부모님과 나의 관계<select value={relation} onChange={e=>setRelation(e.target.value)}>{['딸','아들','배우자','가족'].map(r=><option key={r}>{r}</option>)}</select></label>
       <ActionButton disabled={busy} onClick={()=>run(async()=>setInvite(await api('/circle/invite',{relation})))}>부모님 초대 코드 만들기</ActionButton>
-      {invite && <div role="status"><p className="setup-code">{invite.code}</p><p className="screen-body">{new Date(invite.expiresAt).toLocaleTimeString('ko-KR')}까지 한 번 쓸 수 있어요. 새 코드를 만들면 이전 코드는 사용할 수 없어요.</p></div>}
+      {invite && <div role="status" className="invite-box">
+        <p className="screen-body"><strong>부모님 휴대폰 카메라로 이 QR을 찍게 해 주세요.</strong> 찍으면 초대 코드가 자동으로 들어가요.</p>
+        {qr && <img className="invite-qr" src={qr} width="280" height="280" alt="부모님 초대 QR 코드" />}
+        <ActionButton variant="secondary" onClick={shareInvite}>초대 링크 보내기 (카카오톡·문자)</ActionButton>
+        {shareNote && shareNote!=='fallback' && <p className="screen-body">{shareNote}</p>}
+        {shareNote==='fallback' && <label className="screen-body">자동 복사가 안 돼요. 아래 링크를 길게 눌러 복사해 보내 주세요.<input readOnly value={inviteUrl} onFocus={e=>e.target.select()} /></label>}
+        <p className="screen-body">QR이나 링크가 어려우면 아래 숫자를 직접 입력해도 돼요.</p>
+        <p className="setup-code">{invite.code}</p>
+        <p className="screen-body">{new Date(invite.expiresAt).toLocaleTimeString('ko-KR')}까지 한 번 쓸 수 있어요. 새 코드를 만들면 이전 코드와 QR·링크는 사용할 수 없어요.</p>
+      </div>}
       <ActionButton variant="secondary" disabled={busy} onClick={()=>run(refresh)}>가족 연결 확인</ActionButton>
       <p className="screen-body">연결된 가족: {session.circles.length}명</p>
       <Link className="action-btn action-btn--secondary" to="/family/dashboard">확인 요청 보기</Link>
@@ -107,6 +156,7 @@ export default function SetupScreen() {
       </section>
     })()}
     {parentCircle && !needsConsent && (quiz===null||quiz==='done') && <section><h2 className="screen-title">가족이 연결됐어요</h2><p className="screen-body">허락한 내용은 설정에서 바꿀 수 있어요. 알림 도착 시험은 따로 확인해야 해요.</p><Link to="/check/input" className="action-btn action-btn--primary">가상 문자로 확인하기</Link></section>}
+    {session && invited && <p role="status" className="screen-body">링크로 들어오셨지만 이 기기는 이미 다른 계정으로 연결돼 있어요. 아래 [로그아웃]을 누르면 코드가 들어간 화면으로 바뀌어요.</p>}
     {session && <div className="screen-actions"><ActionButton variant="secondary" disabled={busy} onClick={()=>run(async()=>{await api('/auth/logout',{});sessionStorage.clear();setSession(null);setInvite(null)})}>로그아웃</ActionButton></div>}
     <NoLinkFooter/>
   </main>
