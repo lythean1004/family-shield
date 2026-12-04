@@ -59,7 +59,7 @@ export default function SetupScreen() {
       <label>{role==='parent'?'보호자가 알려준 초대 코드':'운영자가 알려준 참여 코드'}<input inputMode="numeric" autoComplete="off" pattern="[0-9]{8}" maxLength={8} required value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,''))}/></label>
       <label className="setup-check"><input type="checkbox" checked={over14} onChange={e=>setOver14(e.target.checked)} required/>저는 만 14세 이상입니다.</label>
       <button className="action-btn action-btn--primary" disabled={busy || !over14 || code.length!==8}>가족 연결 시작</button>
-      <p className="screen-body">코드는 10분 동안 한 번만 쓸 수 있어요. 만 14세 미만은 가입할 수 없어요.</p>
+      <p className="screen-body">코드는 한 번만 쓸 수 있어요. 부모님 초대 코드는 만든 뒤 10분 안에 써 주세요. 만 14세 미만은 가입할 수 없어요.</p>
     </form>}
     {session && !parentCircle && <section className="setup-form" aria-label="부모님 초대">
       <p className="screen-body">부모님과 함께 있을 때 코드를 알려드리세요. 부모님 휴대폰에서 직접 동의해 주세요.</p>
