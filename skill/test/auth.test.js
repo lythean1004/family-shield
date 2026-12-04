@@ -68,6 +68,11 @@ describe('real PostgreSQL: demo login, invitation, consent and isolation', { ski
     assert.equal(current.consents.find(c=>c.item==='impersonation_check').granted,false)
     const {rows:[count]}=await db.user(parent.userId,tx=>tx.query('select count(*)::int as n from public.consents where circle_id=$1',[circleId]))
     assert.equal(count.n,4)
+    // 2026-12-04 보안 점검: 직전과 같은 동의를 다시 보내면 줄이 늘지 않는다
+    assert.equal((await consent('family_alert',false)).unchanged,true)
+    await consent('check_log',true); await consent('check_log',true); await consent('check_log',true)
+    const {rows:[again]}=await db.user(parent.userId,tx=>tx.query('select count(*)::int as n from public.consents where circle_id=$1',[circleId]))
+    assert.equal(again.n,5)
     const outsider=await guardian()
     assert.equal((await auth.profile(outsider.userId)).circles.length,0)
     await assert.rejects(auth.consent(outsider.userId,{circleId,item:'family_alert',granted:true,textVersion:CONSENT_VERSION}),{reason:'parent_required'})

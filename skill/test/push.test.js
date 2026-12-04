@@ -2,7 +2,7 @@ import {test,describe,after} from 'node:test'
 import assert from 'node:assert/strict'
 import {createECDH,randomBytes,randomUUID} from 'node:crypto'
 import {createDatabase} from '../src/database.js'
-import {createPushService,validateSubscription} from '../src/push.js'
+import {createPushService,validateSubscription,MAX_SUBSCRIPTIONS} from '../src/push.js'
 import {mergeVapidConfig} from '../src/vapid-config.js'
 const key=createECDH('prime256v1');key.generateKeys()
 const subscription={endpoint:'https://fcm.googleapis.com/fcm/send/local-test',keys:{p256dh:key.getPublicKey().toString('base64url'),auth:randomBytes(16).toString('base64url')}}
@@ -46,6 +46,15 @@ describe('PostgreSQL push subscription and delivery acknowledgement',{skip:proce
     const id=await push.subscribe(owner,subscription)
     await assert.rejects(push.test(owner,id),{reason:'push_failed'})
     assert.equal((await push.status(owner)).subscriptions.length,0)
+  })
+  // 2026-12-04 보안 점검: 한 사람의 기기 등록은 최대 10개. 같은 주소 갱신은 계속 된다.
+  test('subscriptions per user are capped at 10 while updates of a known endpoint still work',async()=>{
+    const owner=await user(),push=createPushService(db,config,{send:async()=>({statusCode:201})})
+    for(let i=0;i<MAX_SUBSCRIPTIONS;i++) await push.subscribe(owner,{...subscription,endpoint:`${subscription.endpoint}-${i}`})
+    await assert.rejects(push.subscribe(owner,{...subscription,endpoint:`${subscription.endpoint}-extra`}),{reason:'too_many_devices'})
+    await push.subscribe(owner,{...subscription,endpoint:`${subscription.endpoint}-0`})
+    const other=await user()
+    await push.subscribe(other,{...subscription,endpoint:`${subscription.endpoint}-extra`})
   })
   test('unconfigured push fails closed',async()=>{
     const owner=await user(),push=createPushService(db,{})

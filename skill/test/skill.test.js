@@ -564,7 +564,7 @@ describe("clientKey", () => {
 describe("HTTP 서버 - /api/analyze", () => {
   function makeTestConfig(extra = {}) {
     return {
-      headerToken: "h", webBaseUrl: null, hmacKey: null,
+      headerToken: "h", webBaseUrl: null, hmacKey: null, devAnonymousAnalyze: true,
       maxPerMinute: extra.maxPerMinute ?? 5, maxPerDay: 50, maxConcurrent: 8,
       ai: {
         model: "fake", apiKey: "k", timeoutMs: 1000, promptVersion: "v1",
@@ -739,5 +739,38 @@ describe("AI 생성 설명 표시 (AI기본법 제31조②)", () => {
     assert.ok(!reply.includes(AI_EXPLANATION_NOTE), reply);
     const r2 = await handleRequest({ utterance: "내일 모임 장소 알려 드려요." }, cfg);
     assert.ok(!r2.body.template.outputs.find(o => o.simpleText).simpleText.text.includes(AI_EXPLANATION_NOTE));
+  });
+});
+
+// 2026-12-04 보안 점검(Codex, 중간 위험): DB 설정이 빠지면 /api/analyze가 로그인·동의 없이 AI를 불렀다.
+// 기대값(사람이 정함): 공개 주소 + DB 없음 → 시작 거부. DB 없음 + 개발 설정 없음 → 503, AI 호출 0번.
+describe("DB 없는 설정은 익명 AI 분석으로 열리지 않는다(2026-12-04 보안 점검)", () => {
+  const base = { SKILL_HEADER_TOKEN: "t", AI_API_KEY: "k" };
+  it("공개 웹 주소인데 DATABASE_NAME이 없으면 시작하지 않는다", () => {
+    const r = loadConfig({ ...base, WEB_BASE_URL: "https://familyshield.kr" });
+    assert.equal(r.ok, false);
+    assert.deepEqual(r.missing, ["DATABASE_NAME"]);
+    assert.equal(loadConfig({ ...base, WEB_BASE_URL: "https://familyshield.kr", DATABASE_NAME: "db" }).ok, true);
+  });
+  it("개발용 익명 분석은 로컬 주소에서만, 명시했을 때만 켜진다", () => {
+    assert.equal(loadConfig(base).config.devAnonymousAnalyze, false);
+    assert.equal(loadConfig({ ...base, DEV_ANONYMOUS_ANALYZE: "1" }).config.devAnonymousAnalyze, true);
+    assert.equal(loadConfig({ ...base, DEV_ANONYMOUS_ANALYZE: "1", WEB_BASE_URL: "http://localhost:5173" }).config.devAnonymousAnalyze, true);
+    assert.equal(loadConfig({ ...base, DEV_ANONYMOUS_ANALYZE: "1", WEB_BASE_URL: "https://familyshield.kr", DATABASE_NAME: "db" }).config.devAnonymousAnalyze, false);
+  });
+  it("로그인 저장소가 없으면 /api/analyze는 503이고 AI를 부르지 않는다", async () => {
+    let aiCalls = 0;
+    const config = { headerToken: "h", webBaseUrl: null, hmacKey: null, maxPerMinute: 5, maxPerDay: 50, maxConcurrent: 8,
+      phishingList: null, domainAge: null,
+      ai: { model: "fake", apiKey: "k", timeoutMs: 1000, promptVersion: "v1", fetchImpl: async () => { aiCalls++; throw new Error("no"); } } };
+    const server = createServer(makeHandler(config));
+    await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+    try {
+      const res = await fetch(`http://127.0.0.1:${server.address().port}/api/analyze`, { method: "POST",
+        headers: { "content-type": "application/json" }, body: JSON.stringify({ text: "합성 시험 문자입니다" }) });
+      assert.equal(res.status, 503);
+      assert.equal((await res.json()).reason, "login_unavailable");
+      assert.equal(aiCalls, 0);
+    } finally { server.close(); }
   });
 });

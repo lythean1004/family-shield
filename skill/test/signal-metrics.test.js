@@ -119,7 +119,7 @@ test('일일 집계는 현재 규칙 19개를 각각 한 번 세고 정의되지
 
 test('HTTP web and Kakao routes share counts, closing emits a sanitized daily fragment', async () => {
   const out = [], metrics = createSignalMetrics({ emit: row => out.push(row) });
-  const handler = makeHandler({ ai: {}, headerToken: 'local-test', signalMetrics: metrics, phishingList: null });
+  const handler = makeHandler({ ai: {}, headerToken: 'local-test', signalMetrics: metrics, phishingList: null, devAnonymousAnalyze: true });
   const server = createServer(handler);
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${server.address().port}`;

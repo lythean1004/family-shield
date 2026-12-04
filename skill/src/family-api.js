@@ -20,6 +20,8 @@ export function createFamilyApi(auth,confirm,config,{notify=async()=>{},recordCh
       try{body=JSON.parse(await readBody(req))}catch{fail(400,'json')}
       if(!body||typeof body!=='object') fail(400,'json')
       if(path==='/api/result/context'){
+        // 2026-12-04 보안 점검: 결과 갱신도 시간당 횟수 제한
+        await auth.checkLimit(`context:${session.userId}`,60)
         const {originalCallRecovered,...updated}=await confirm.context(session.userId,body)
         if(!originalCallRecovered) await recordCheck(session.userId,updated.result.receipt)
         send(200,updated)

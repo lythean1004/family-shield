@@ -364,6 +364,11 @@ export function makeHandler(config) {
 
     // 웹 직접 입력(PRD F4-1). 토큰 헤더 없음. 한도·동시성만 건다.
     if (req.method === "POST" && req.url?.startsWith("/api/analyze")) {
+      // 2026-12-04 보안 점검: DB(로그인)가 없을 때 익명 분석으로 열리지 않게 막는다.
+      // 로그인 없는 분석은 개발·시험용 명시 설정(devAnonymousAnalyze)일 때만 허용한다.
+      if (!auth && config.devAnonymousAnalyze !== true) {
+        return send(503, { ok: false, reason: "login_unavailable" });
+      }
       if (auth) {
         try {
           checkBrowserRequest(req, config.webBaseUrl);
@@ -389,7 +394,8 @@ export function makeHandler(config) {
         const text = typeof payload?.text === "string" ? payload.text : "";
         const parentInputs = payload?.parentInputs ?? {};
         // 해외 AI 분석(국외 이전)은 부모님이 허락했을 때만. 아니면 규칙만으로 판정한다(동의 재설계 v3)
-        let aiAllowed = !auth;
+        // 동의는 로그인이 없다는 사실에서 추정하지 않는다(기본 거부).
+        let aiAllowed = !auth && config.devAnonymousAnalyze === true;
         if (auth) {
           try { aiAllowed = await auth.overseasAiAllowed(req.auth.userId); } catch { aiAllowed = false; }
         }

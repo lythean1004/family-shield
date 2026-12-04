@@ -51,7 +51,7 @@ export function createConfirmService(db,receipts) {
   }
   async function context(userId,body) {
     const recoverable=body.familyDenied===true&&typeof body.requestId==='string'&&UUID.test(body.requestId)
-    const result=receipts.read(body.receipt,userId,{expiredAsNull:recoverable})
+    const {result,expiresAt}=receipts.readWithExpiry(body.receipt,userId,{expiredAsNull:recoverable})
     if(!result) return recoverOriginalCall(userId,body)
     const next={...applyParentContext(result,{
       called_before:body.calledBefore===true,family_denied:body.familyDenied===true,
@@ -59,7 +59,8 @@ export function createConfirmService(db,receipts) {
     if(ALLOWED_RELATIONS.has(body.relation)&&['family','unknown'].includes(result.impersonation_type)){
       next.impersonated_relation=body.relation;next.impersonation_type='family'
     }
-    return {ok:true,result:{...next,receipt:receipts.issue(next,userId)}}
+    // 2026-12-04 보안 점검: 새 영수증은 원래 영수증의 만료 시각을 이어받는다(계속 연장 불가)
+    return {ok:true,result:{...next,receipt:receipts.issue(next,userId,{expiresAt})}}
   }
   async function create(userId,body) {
     const result=receipts.read(body.receipt,userId)

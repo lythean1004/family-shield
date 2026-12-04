@@ -27,6 +27,30 @@ test('parent context is re-signed by the server and cannot lower a verdict',asyn
   assert.equal(receipts.read(again.result.receipt,'parent').level,'위험')
 })
 
+// 2026-12-04 보안 점검(Codex, 중간 위험): 결과 갱신(/api/result/context)으로 영수증을 계속 연장할 수 있었다.
+// 기대값(사람이 정함): 다시 발급한 영수증도 처음 만료 시각을 넘지 못한다. 처음 만료가 지나면 갱신도 거부.
+test('context re-signing keeps the original absolute expiry',async()=>{
+  const receipts=createReceipts(key),service=createConfirmService(null,receipts)
+  const expiryOf=r=>JSON.parse(Buffer.from(r.split('.')[0],'base64url').toString()).expiresAt
+  const realNow=Date.now
+  try{
+    let now=1_800_000_000_000; Date.now=()=>now
+    const first=receipts.issue(result,'parent')
+    const deadline=expiryOf(first)
+    now+=9*60*1000
+    const renewed=await service.context('parent',{receipt:first,calledBefore:false})
+    assert.equal(expiryOf(renewed.result.receipt),deadline)
+    now+=60*1000+1
+    await assert.rejects(service.context('parent',{receipt:renewed.result.receipt,calledBefore:false}))
+  }finally{Date.now=realNow}
+})
+test('issue never extends past ten minutes even if asked',()=>{
+  const receipts=createReceipts(key),before=Date.now()
+  const r=receipts.issue(result,'parent',{expiresAt:before+24*3600*1000})
+  const exp=JSON.parse(Buffer.from(r.split('.')[0],'base64url').toString()).expiresAt
+  assert.ok(exp<=Date.now()+600000)
+})
+
 describe('PostgreSQL family round trip',{skip:process.env.FS_DB_TEST!=='1'},()=>{
   const db=createDatabase({host:'127.0.0.1',port:55432,database:'familyshield',user:'fs_app'})
   const auth=createAuth(db,{hmacKey:key}),receipts=createReceipts(key),service=createConfirmService(db,receipts)

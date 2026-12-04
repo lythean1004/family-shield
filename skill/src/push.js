@@ -2,6 +2,8 @@ import webpush from 'web-push'
 import {randomBytes} from 'node:crypto'
 import {fail,hashToken,checkBrowserRequest} from './auth.js'
 
+export const MAX_SUBSCRIPTIONS=10
+
 // Only browser push providers may be called. User input cannot select arbitrary URLs.
 export function validateSubscription(input) {
   let endpoint
@@ -29,6 +31,12 @@ export function createPushService(db,config,{send=webpush.sendNotification.bind(
     if(!enabled)fail(503,'push_unconfigured')
     const subscription=validateSubscription(input)
     return db.user(userId,async tx=>{
+      // 2026-12-04 보안 점검: 한 사람이 등록할 수 있는 기기(구독)는 지운 것까지 합쳐 최대 10개. 같은 주소 갱신은 그대로 허용
+      const {rows:[known]}=await tx.query('select id from public.push_subscriptions where endpoint=$1',[subscription.endpoint])
+      if(!known){
+        const {rows:[{n}]}=await tx.query('select count(*)::int as n from public.push_subscriptions')
+        if(n>=MAX_SUBSCRIPTIONS)fail(409,'too_many_devices')
+      }
       const {rows:[row]}=await tx.query(`insert into public.push_subscriptions(user_id,endpoint,keys) values($1,$2,$3)
         on conflict(user_id,endpoint) do update set keys=excluded.keys,revoked_at=null,test_confirmed_at=null returning id`,[userId,subscription.endpoint,subscription.keys])
       return row.id
@@ -99,7 +107,7 @@ export function createPushApi(auth,push,config) {
       checkBrowserRequest(req,config.webBaseUrl)
       let body;try{body=JSON.parse(await readBody(req))}catch{fail(400,'json')}
       if(!body||typeof body!=='object')fail(400,'json')
-      if(path==='/api/push/subscribe')send(200,{ok:true,id:await push.subscribe(session.userId,body)})
+      if(path==='/api/push/subscribe'){await auth.checkLimit(`push-subscribe:${session.userId}`);send(200,{ok:true,id:await push.subscribe(session.userId,body)})}
       else if(path==='/api/push/identify')send(200,await push.identify(session.userId,body.endpoint))
       else if(path==='/api/push/test'){await auth.checkLimit(`push:${session.userId}`);send(200,await push.test(session.userId,body.id))}
       else if(path==='/api/push/ack')send(200,await push.acknowledge(session.userId,body.token))

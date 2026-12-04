@@ -31,9 +31,17 @@ export function rowResult(row) {
 export function createReceipts(key) {
   const sign = value=>createHmac('sha256',key).update(value).digest('base64url')
   return {
-    issue(result,userId=null) {
-      const payload=Buffer.from(JSON.stringify({result:storedResult(result),userId,expiresAt:Date.now()+600000,nonce:randomBytes(16).toString('hex')})).toString('base64url')
+    // expiresAt을 주면 그 시각을 그대로 쓴다(다시 발급해도 처음 만료를 넘지 못하게, 2026-12-04 보안 점검)
+    issue(result,userId=null,{expiresAt}={}) {
+      const until=Number.isFinite(expiresAt)?Math.min(expiresAt,Date.now()+600000):Date.now()+600000
+      const payload=Buffer.from(JSON.stringify({result:storedResult(result),userId,expiresAt:until,nonce:randomBytes(16).toString('hex')})).toString('base64url')
       return `${payload}.${sign(payload)}`
+    },
+    /** read와 같지만 만료 시각도 함께 돌려준다 */
+    readWithExpiry(receipt,userId,options) {
+      const result=this.read(receipt,userId,options)
+      if(!result) return {result:null,expiresAt:null}
+      return {result,expiresAt:JSON.parse(Buffer.from(receipt.split('.')[0],'base64url').toString()).expiresAt}
     },
     read(receipt,userId,{expiredAsNull=false}={}) {
       if(typeof receipt!=='string'||receipt.length>10000) fail(400,'result_expired')

@@ -34,7 +34,11 @@ export function createAuthApi(auth, config) {
       }
       if (!session) fail(401,'login_required')
       if (path === '/api/circle/invite') send(200,{ok:true,...await auth.invite(session.userId,body.relation)})
-      else send(200,await auth.consent(session.userId,body))
+      else {
+        // 2026-12-04 보안 점검: 동의 저장도 횟수 제한(한 번 저장에 4항목이라 시간당 40번)
+        await auth.checkLimit(`consent:${session.userId}`, 40)
+        send(200,await auth.consent(session.userId,body))
+      }
     } catch (error) {
       send(error.status || 503,{ok:false,reason:error.reason || 'unavailable'})
     }

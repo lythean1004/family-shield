@@ -4,7 +4,8 @@
  * mask(text, options?) → { masked: string, phoneHmacs: string[] }
  *
  * - 전화번호  → [번호]  (HMAC 값을 phoneHmacs 배열로 반환)
- * - 계좌번호  → [계좌]
+ * - 계좌번호  → [계좌]  (하이픈·점·공백 구분, 10~14자리)
+ * - 붙여 쓴 10자리 이상 숫자 → [긴번호]
  * - 카드번호  → [카드]
  * - 주민등록번호 → [주민번호]
  * - 이메일    → [이메일]
@@ -38,8 +39,15 @@ const PHONE_RE = new RegExp(
   "gu",
 );
 
-// 계좌번호: 숫자-숫자-숫자 형태, 총 10~14자리
-const ACCOUNT_RE = /(?<!\d)\d{2,6}-\d{2,6}-\d{2,6}(?:-\d{2,3})?(?!\d)/g;
+// 계좌번호: 숫자 덩어리 3~4개를 같은 구분자(하이픈·점·공백)로 이은 것, 숫자만 세어 10~14자리.
+// 2026-12-04 보안 점검: 하이픈만 잡아서 공백·점 표기가 해외 AI로 나갔다. 구분자를 한 가지로 묶어()
+// '2026.12.04 10:49' 같은 날짜·시간이 섞여 잡히지 않게 한다.
+const ACCOUNT_RE = /(?<![\d.])\d{2,6}([-. ])\d{2,6}\1\d{2,6}(?:\1\d{2,6})?(?!\d)/g;
+const ACCOUNT_DIGITS = { min: 10, max: 14 };
+
+// 붙여 쓴 10자리 이상 숫자(계좌·송장·주문번호 등 구분 불가). 전화·카드·주민번호를 먼저 가린 뒤 남은 것만.
+// 계좌인지 알 수 없어 [긴번호]로 가린다(AI가 송금 요구로 오해하지 않게).
+const LONG_DIGITS_RE = /(?<!\d)\d{10,}(?!\d)/g;
 
 // 카드번호: XXXX-XXXX-XXXX-XXXX 또는 16자리 연속
 const CARD_RE = /(?<!\d)(?:\d{4}[-\s]\d{4}[-\s]\d{4}[-\s]\d{4}|\d{16})(?!\d)/g;
@@ -72,7 +80,7 @@ export function mask(text, options = {}) {
   const { hmacKey, familyNames = [] } = options;
   const phoneHmacs = [];
 
-  // 순서: URL → 이메일 → 스킴 없는 주소 → 카드 → 주민번호 → 전화번호 → 계좌 → 가족이름
+  // 순서: URL → 이메일 → 스킴 없는 주소 → 카드 → 주민번호 → 전화번호 → 계좌 → 긴 숫자 → 가족이름
   // 링크를 먼저 처리해야 번호 패턴이 링크 안에서 잘못 잡히는 것을 막는다.
   // 이메일을 스킴 없는 주소보다 먼저 처리해야 이메일 도메인이 [링크]로 바뀌지 않는다.
   let out = text;
@@ -89,7 +97,11 @@ export function mask(text, options = {}) {
     return "[번호]";
   });
 
-  out = out.replace(ACCOUNT_RE, "[계좌]");
+  out = out.replace(ACCOUNT_RE, (raw) => {
+    const n = raw.replace(/\D/g, "").length;
+    return n >= ACCOUNT_DIGITS.min && n <= ACCOUNT_DIGITS.max ? "[계좌]" : raw;
+  });
+  out = out.replace(LONG_DIGITS_RE, "[긴번호]");
 
   // 등록된 가족 이름: 단어 경계 기준 정확히 일치하는 경우만
   for (const name of familyNames) {

@@ -36,6 +36,10 @@ export function loadConfig(env = process.env) {
   const get = (k) => (env[k] ?? DEFAULTS[k] ?? "").trim();
   const missing = ["SKILL_HEADER_TOKEN", "AI_API_KEY"].filter((k) => !get(k));
   if (missing.length) return { ok: false, missing };
+  // 2026-12-04 보안 점검: 공개 웹 주소(로컬이 아닌 곳)로 운영하면 로그인용 DB가 꼭 있어야 한다.
+  const webBaseUrl = get("WEB_BASE_URL") || null;
+  const localWeb = !webBaseUrl || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(webBaseUrl);
+  if (!localWeb && !get("DATABASE_NAME")) return { ok: false, missing: ["DATABASE_NAME"] };
 
   return {
     ok: true,
@@ -55,7 +59,9 @@ export function loadConfig(env = process.env) {
         promptVersion: get("PROMPT_VERSION"),
         temperature: get("AI_TEMPERATURE") === "" ? undefined : Number(get("AI_TEMPERATURE")),
       },
-      webBaseUrl: get("WEB_BASE_URL") || null,
+      webBaseUrl,
+      // 로그인 없는 웹 분석(개발·시험 전용). 로컬 주소일 때만 켤 수 있다.
+      devAnonymousAnalyze: localWeb && get("DEV_ANONYMOUS_ANALYZE") === "1",
       // URL 평판 조회(F4-11). 없으면 조회하지 않는다(링크 신호는 그대로).
       safeBrowsingKey: get("SAFE_BROWSING_API_KEY") || null,
       urlLookupTimeoutMs: Number(get("URL_LOOKUP_TIMEOUT_MS")),

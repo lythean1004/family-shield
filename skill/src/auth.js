@@ -37,7 +37,8 @@ export function createAuth(db, { hmacKey }) {
       values (jsonb_build_object('demo_role', $1::text, 'over14_confirmed_at', now())) returning id`, [role])
     return user.id
   }
-  async function checkLimit(subject) {
+  // 시간(1시간 칸)당 횟수 제한. 기본 10번. 서버를 다시 켜도 DB에 남아 유지된다.
+  async function checkLimit(subject, max = 10) {
     // Committed separately: failed redemption attempts must still count.
     const count = await db.service(async tx => {
       const { rows: [row] } = await tx.query(`insert into private.auth_limits(subject_hash,window_start,count)
@@ -45,7 +46,7 @@ export function createAuth(db, { hmacKey }) {
         do update set count = private.auth_limits.count + 1 returning count`, [hashCode(subject, hmacKey)])
       return row.count
     })
-    if (count > 10) fail(429, 'rate_limited')
+    if (count > max) fail(429, 'rate_limited')
   }
   async function redeem(code, over14, subject, parent = false) {
     await checkLimit(`${parent ? 'parent' : 'guardian'}:${subject}`)
@@ -109,6 +110,10 @@ export function createAuth(db, { hmacKey }) {
           order by created_at desc,id desc limit 1`, [circleId])
         if (!alert?.granted) fail(409, 'alert_consent_required')
       }
+      // 2026-12-04 보안 점검: 직전 기록과 같은 동의(같은 항목·같은 선택·같은 문구 버전)는 다시 쌓지 않는다.
+      const { rows: [latest] } = await tx.query(`select granted,text_version from public.consents where circle_id=$1 and item=$2
+        order by created_at desc,id desc limit 1`, [circleId, item])
+      if (latest && latest.granted === granted && latest.text_version === textVersion) return { ok: true, unchanged: true }
       await tx.query('insert into public.consents(circle_id,user_id,item,granted,text_version) values ($1,$2,$3,$4,$5)',
         [circleId,userId,item,granted,textVersion])
       if (item === 'family_alert' && !granted) {

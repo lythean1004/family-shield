@@ -16,7 +16,7 @@ function fixture() {
   const service = createConfirmService(null, receipts)
   const origin = 'https://fixture.invalid'
   let recorded
-  const handle = createFamilyApi({ authenticate: async () => ({ userId }) }, service, { webBaseUrl: origin }, {
+  const handle = createFamilyApi({ authenticate: async () => ({ userId }), checkLimit: async () => {} }, service, { webBaseUrl: origin }, {
     recordCheck: async (memberId, token) => { recorded = receipts.read(token, memberId) },
   })
   return {
