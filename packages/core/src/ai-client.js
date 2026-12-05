@@ -8,6 +8,7 @@
  * 원문은 요청 본문으로만 쓰고 meta에 남기지 않는다(CLAUDE.md).
  */
 import { validate } from "./validator.js";
+import { fetchJsonLimited } from "./bounded-fetch.js";
 import {
   AI_ALLOWED_SIGNALS,
   IMPERSONATION_TYPES,
@@ -164,6 +165,7 @@ export async function extractSignals({
   baseUrl = DEFAULT_BASE_URL,
   allowedCardIds = new Set(),
   temperature,
+  enabled = true,
 }) {
   const startedAt = Date.now();
   const meta = {
@@ -173,6 +175,9 @@ export async function extractSignals({
     latency_ms: 0,
     timed_out: false,
   };
+
+  // 운영 스위치 AI_ENABLED=0(보안 점검 62): 바깥 AI로 아무것도 보내지 않고 고정 안내로 간다
+  if (enabled === false) return { ok: false, reason: "AI 꺼짐", meta };
 
   if (!apiKey) {
     meta.latency_ms = Date.now() - startedAt;
@@ -205,41 +210,32 @@ export async function extractSignals({
     tool_choice: { type: "function", function: { name: "report_signals" } },
   };
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-
+  // 2026-12-04 보안 점검 21·25: 시간 제한은 응답 본문을 다 읽을 때까지 걸고, 본문은 256KB까지만 읽는다
   let resp;
+  let json;
   try {
-    resp = await fetchImpl(baseUrl, {
+    ({ res: resp, json } = await fetchJsonLimited(fetchImpl, baseUrl, {
       method: "POST",
       headers: {
         "Content-Type": "application/json; charset=utf-8",
         Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify(body),
-      signal: controller.signal,
-    });
+    }, { timeoutMs }));
   } catch (e) {
-    clearTimeout(timer);
     meta.latency_ms = Date.now() - startedAt;
-    if (e.name === "AbortError") {
+    if (e?.code === "timeout") {
       meta.timed_out = true;
       return { ok: false, reason: "시간 초과", meta };
     }
-    return { ok: false, reason: `네트워크 오류: ${e.message}`, meta };
+    if (e?.code === "too_large") return { ok: false, reason: "응답 크기 초과", meta };
+    if (e?.code === "bad_json") return { ok: false, reason: `응답 파싱 실패: ${e.message}`, meta };
+    return { ok: false, reason: `네트워크 오류: ${e?.message}`, meta };
   }
-  clearTimeout(timer);
   meta.latency_ms = Date.now() - startedAt;
 
   if (!resp.ok) {
     return { ok: false, reason: `HTTP ${resp.status}`, meta };
-  }
-
-  let json;
-  try {
-    json = await resp.json();
-  } catch (e) {
-    return { ok: false, reason: `응답 파싱 실패: ${e.message}`, meta };
   }
 
   // 메타 기록 (원문은 기록하지 않음 — CLAUDE.md 안전 규칙)

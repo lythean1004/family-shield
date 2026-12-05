@@ -43,7 +43,9 @@ process.once('SIGINT', stop);
 
 server.listen(config.port, config.host, () => {
   console.log(`스킬 서버 시작: http://${config.host}:${config.port}/api/kakao-skill`);
-  console.log(`모델: ${config.ai.model}  AI 시간 제한: ${config.ai.timeoutMs}ms`);
+  console.log(config.ai.enabled
+    ? `모델: ${config.ai.model}  AI 시간 제한: ${config.ai.timeoutMs}ms`
+    : "AI 꺼짐(AI_ENABLED=0): 규칙만으로 판정합니다");
   console.log(`헬스체크: http://${config.host}:${config.port}/health`);
 });
 

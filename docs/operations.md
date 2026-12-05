@@ -28,6 +28,8 @@ ssh -t fs-ncp "sudo vi /etc/family-shield/skill.env"
 ssh fs-ncp "sudo systemctl restart family-shield-skill"
 ```
 
+AI 전체 끄기(비상 스위치): `skill.env`에 `AI_ENABLED=0`을 넣고 재시작하면 카카오·웹 모두 바깥 AI를 부르지 않고 규칙만으로 판정한다(기존 고정 안내). 지우거나 `1`이면 다시 켜진다(2026-12-04 보안 점검 62).
+
 ## 업데이트
 
 | 무엇을 | 명령 |

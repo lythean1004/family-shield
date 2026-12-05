@@ -12,25 +12,27 @@ const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
- * @param {{ maxPerMinute?: number, maxPerDay?: number, clock?: () => number }} [opts]
+ * @param {{ maxPerMinute?: number, maxPerDay?: number, clock?: () => number, maxKeys?: number, sweepMs?: number }} [opts]
+ *   maxKeys: 기억하는 사용자 수 상한. sweepMs: 하루가 지난 사용자 기록을 지우는 주기(보안 점검 149)
  */
-export function createRateLimiter({ maxPerMinute = 5, maxPerDay = 50, clock = Date.now } = {}) {
-  // key → number[] (timestamps)
+export function createRateLimiter({ maxPerMinute = 5, maxPerDay = 50, clock = Date.now, maxKeys = 100_000, sweepMs = MINUTE_MS } = {}) {
+  // key → { m: number[], d: number[] } (시각 목록). Map 순서 = 최근에 쓴 순서
   const buckets = new Map();
-  const minuteBucket = new Map();
-  const dayBucket = new Map();
+  let lastSweep = clock();
 
-  function prune(bucket, windowMs, now) {
+  function prune(arr, windowMs, now) {
     const cutoff = now - windowMs;
-    let arr = bucket;
     while (arr.length && arr[0] < cutoff) arr.shift();
     return arr;
   }
 
-  function touch(map, key) {
-    let arr = map.get(key);
-    if (!arr) { arr = []; map.set(key, arr); }
-    return arr;
+  // 2026-12-04 보안 점검 149: 가장 긴 기간(하루)이 지난 사용자 기록은 다시 오지 않아도 지운다
+  function sweep(now) {
+    lastSweep = now;
+    for (const [k, b] of buckets) {
+      prune(b.m, MINUTE_MS, now);
+      if (prune(b.d, DAY_MS, now).length === 0) buckets.delete(k);
+    }
   }
 
   /**
@@ -40,8 +42,18 @@ export function createRateLimiter({ maxPerMinute = 5, maxPerDay = 50, clock = Da
   function check(key) {
     const k = key || "anon";
     const now = clock();
-    const m = prune(touch(minuteBucket, k), MINUTE_MS, now);
-    const d = prune(touch(dayBucket, k), DAY_MS, now);
+    if (now - lastSweep >= sweepMs) sweep(now);
+    let b = buckets.get(k);
+    if (b) buckets.delete(k);
+    else {
+      if (buckets.size >= maxKeys) sweep(now);
+      // 그래도 가득 차면 가장 오래 쓰지 않은 사용자부터 잊는다
+      while (buckets.size >= maxKeys) buckets.delete(buckets.keys().next().value);
+      b = { m: [], d: [] };
+    }
+    buckets.set(k, b);
+    const m = prune(b.m, MINUTE_MS, now);
+    const d = prune(b.d, DAY_MS, now);
     if (d.length >= maxPerDay) {
       return { ok: false, reason: "day", retryAfterMs: DAY_MS - (now - d[0]) };
     }
@@ -50,11 +62,10 @@ export function createRateLimiter({ maxPerMinute = 5, maxPerDay = 50, clock = Da
     }
     m.push(now);
     d.push(now);
-    buckets.set(k, [m, d]);
     return { ok: true };
   }
 
-  return { check };
+  return { check, get size() { return buckets.size; } };
 }
 
 /**

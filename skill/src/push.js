@@ -3,6 +3,9 @@ import {randomBytes} from 'node:crypto'
 import {fail,hashToken,checkBrowserRequest} from './auth.js'
 
 export const MAX_SUBSCRIPTIONS=10
+// 알림 1건에 보낼 기기 수 상한과 한 번에 함께 보낼 수(보안 점검 68)
+export const MAX_NOTIFY_DEVICES=10
+export const NOTIFY_BATCH=5
 
 // Only browser push providers may be called. User input cannot select arbitrary URLs.
 export function validateSubscription(input) {
@@ -30,11 +33,20 @@ export function createPushService(db,config,{send=webpush.sendNotification.bind(
   async function subscribe(userId,input) {
     if(!enabled)fail(503,'push_unconfigured')
     const subscription=validateSubscription(input)
-    return db.user(userId,async tx=>{
-      // 2026-12-04 보안 점검: 한 사람이 등록할 수 있는 기기(구독)는 지운 것까지 합쳐 최대 10개. 같은 주소 갱신은 그대로 허용
-      const {rows:[known]}=await tx.query('select id from public.push_subscriptions where endpoint=$1',[subscription.endpoint])
+    // 다른 사람의 같은 기기 구독을 지워야 해서 service 역할로 하나의 트랜잭션에서 처리한다. 모든 문장에 user_id를 직접 건다
+    return db.service(async tx=>{
+      // 보안 점검 150: 같은 사람의 등록 요청을 줄 세워 세기와 넣기 사이에 다른 요청이 끼지 못하게 한다.
+      // 같은 기기 주소도 줄 세운다(두 계정이 같은 브라우저를 동시에 등록할 때). 잠금 순서는 항상 사람 → 주소
+      await tx.query('select pg_advisory_xact_lock(hashtextextended($1,0))',[`push-user:${userId}`])
+      await tx.query('select pg_advisory_xact_lock(hashtextextended($1,0))',[`push-endpoint:${subscription.endpoint}`])
+      // 보안 점검 141: 공용 브라우저에는 지금 로그인한 계정의 알림만 온다. 다른 계정의 같은 주소 구독은 지운다
+      await tx.query('delete from public.push_subscriptions where endpoint=$1 and user_id<>$2',[subscription.endpoint,userId])
+      // 보안 점검 158: 예전 방식으로 끊어 둔(revoked) 행은 주소·키를 남기지 않게 지운다
+      await tx.query('delete from public.push_subscriptions where user_id=$1 and revoked_at is not null',[userId])
+      // 한 사람이 등록할 수 있는 기기(구독)는 최대 10개. 끊은 구독은 바로 지우므로 남은 행이 곧 쓰는 기기다. 같은 주소 갱신은 그대로 허용
+      const {rows:[known]}=await tx.query('select id from public.push_subscriptions where user_id=$1 and endpoint=$2',[userId,subscription.endpoint])
       if(!known){
-        const {rows:[{n}]}=await tx.query('select count(*)::int as n from public.push_subscriptions')
+        const {rows:[{n}]}=await tx.query('select count(*)::int as n from public.push_subscriptions where user_id=$1',[userId])
         if(n>=MAX_SUBSCRIPTIONS)fail(409,'too_many_devices')
       }
       const {rows:[row]}=await tx.query(`insert into public.push_subscriptions(user_id,endpoint,keys) values($1,$2,$3)
@@ -52,7 +64,8 @@ export function createPushService(db,config,{send=webpush.sendNotification.bind(
     } catch(error) {result=[404,410].includes(error.statusCode)?'revoked':'fail'}
     await db.service(async tx=>{
       if(result==='ok')await tx.query('update public.push_subscriptions set last_success_at=now() where id=$1',[row.id])
-      if(result==='revoked')await tx.query('update public.push_subscriptions set revoked_at=now() where id=$1',[row.id])
+      // 보안 점검 158: 푸시 서비스가 영구히 끊었다고 하면(404·410) 주소와 키를 바로 지운다(시험 기록은 함께 지워짐)
+      if(result==='revoked')await tx.query('delete from public.push_subscriptions where id=$1',[row.id])
       if(requestId)await tx.query(`insert into public.notification_attempts(request_id,channel,result) values($1,'push',$2)`,[requestId,result])
     })
     return result
@@ -85,12 +98,16 @@ export function createPushService(db,config,{send=webpush.sendNotification.bind(
     const rows=await db.user(userId,async tx=>{
       const {rows:[request]}=await tx.query("select id from public.confirm_requests where id=$1 and target_member_id=$2 and state='pending' and deadline_at>now()",[requestId,userId])
       if(!request)return []
-      return (await tx.query('select * from public.push_subscriptions where revoked_at is null')).rows
+      // 보안 점검 68: 한 번에 최대 10대. 시험 알림을 확인했거나 최근에 받은 기기부터
+      return (await tx.query(`select * from public.push_subscriptions where revoked_at is null
+        order by test_confirmed_at desc nulls last,last_success_at desc nulls last,created_at desc limit $1`,[MAX_NOTIFY_DEVICES])).rows
     })
-    await Promise.all(rows.map(row=>deliver(row,{kind:'request'},requestId)))
+    for(let i=0;i<rows.length;i+=NOTIFY_BATCH)
+      await Promise.all(rows.slice(i,i+NOTIFY_BATCH).map(row=>deliver(row,{kind:'request'},requestId).catch(()=>'fail')))
   }
   async function revoke(userId,id) {
-    await db.user(userId,tx=>tx.query('update public.push_subscriptions set revoked_at=now() where id=$1',[id]))
+    // 보안 점검 158·141: 알림 끄기·로그아웃은 표시만 하지 않고 주소와 키를 바로 지운다(본인 것만, RLS)
+    await db.user(userId,tx=>tx.query('delete from public.push_subscriptions where id=$1',[id]))
     return {ok:true}
   }
   return {status,subscribe,identify,test,acknowledge,notify,revoke}

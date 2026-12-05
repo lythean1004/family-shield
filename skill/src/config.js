@@ -4,14 +4,16 @@
  * 값은 모두 환경 변수에서 온다. 운영에서는 systemd EnvironmentFile
  * (`/etc/family-shield/skill.env`, 600)이 넣어 준다. 저장소에는 값이 없다.
  *
- * 필수: SKILL_HEADER_TOKEN, AI_API_KEY
- * 선택: AI_BASE_URL, AI_MODEL, AI_WEB_MODEL, AI_TIMEOUT_MS, AI_WEB_TIMEOUT_MS, SKILL_PORT, SKILL_HOST,
+ * 필수: SKILL_HEADER_TOKEN, AI_API_KEY(AI_ENABLED=0이면 없어도 됨)
+ * 선택: AI_ENABLED, AI_BASE_URL, AI_MODEL, AI_WEB_MODEL, AI_TIMEOUT_MS, AI_WEB_TIMEOUT_MS, SKILL_PORT, SKILL_HOST,
  *       WEB_BASE_URL, PHONE_HMAC_SECRET, PROMPT_VERSION, AI_TEMPERATURE, MAX_CONCURRENT,
  *       SAFE_BROWSING_API_KEY, URL_LOOKUP_TIMEOUT_MS, DOMAIN_AGE_DAYS, DOMAIN_AGE_TIMEOUT_MS,
  *       DATABASE_HOST/PORT/NAME/USER/PASSWORD, VAPID_PUBLIC_KEY/PRIVATE_KEY/SUBJECT
  */
 
 const DEFAULTS = {
+  // 바깥 AI 전체 스위치(보안 점검 62). "0"(또는 false·off)이면 AI를 부르지 않고 규칙만으로 판정한다
+  AI_ENABLED: "1",
   SKILL_PORT: "3000",
   SKILL_HOST: "127.0.0.1",
   AI_MODEL: "gemini-3.1-flash-lite",
@@ -34,7 +36,8 @@ const DEFAULTS = {
  */
 export function loadConfig(env = process.env) {
   const get = (k) => (env[k] ?? DEFAULTS[k] ?? "").trim();
-  const missing = ["SKILL_HEADER_TOKEN", "AI_API_KEY"].filter((k) => !get(k));
+  const aiEnabled = !["0", "false", "off"].includes(get("AI_ENABLED").toLowerCase());
+  const missing = ["SKILL_HEADER_TOKEN", ...(aiEnabled ? ["AI_API_KEY"] : [])].filter((k) => !get(k));
   if (missing.length) return { ok: false, missing };
   // 2026-12-04 보안 점검: 공개 웹 주소(로컬이 아닌 곳)로 운영하면 로그인용 DB가 꼭 있어야 한다.
   const webBaseUrl = get("WEB_BASE_URL") || null;
@@ -49,9 +52,11 @@ export function loadConfig(env = process.env) {
       // 짧은 쪽으로 비교한다. 빈 값이면 어떤 요청도 통과하지 않는다.
       headerToken: get("SKILL_HEADER_TOKEN"),
       ai: {
+        // false면 ai-client가 요청을 만들기 전에 멈추고 기존 고정 안내로 간다(카카오·웹 둘 다)
+        enabled: aiEnabled,
         model: get("AI_MODEL"),
         webModel: get("AI_WEB_MODEL"),
-        apiKey: get("AI_API_KEY"),
+        apiKey: aiEnabled ? get("AI_API_KEY") : "",
         baseUrl: get("AI_BASE_URL") || undefined, // 없으면 ai-client.js 기본값
         timeoutMs: Number(get("AI_TIMEOUT_MS")),
         // F4-6: 웹 /api/analyze 채널은 카카오 5초 제한이 없으므로 더 넉넉히(기본 8초).

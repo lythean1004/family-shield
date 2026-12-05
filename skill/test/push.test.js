@@ -56,6 +56,29 @@ describe('PostgreSQL push subscription and delivery acknowledgement',{skip:proce
     const other=await user()
     await push.subscribe(other,{...subscription,endpoint:`${subscription.endpoint}-extra`})
   })
+  // 보안 점검 150: 동시에 들어온 등록도 10개를 넘지 못한다
+  test('concurrent subscriptions cannot exceed the cap',async()=>{
+    const owner=await user(),push=createPushService(db,config,{send:async()=>({statusCode:201})})
+    const results=await Promise.allSettled(Array.from({length:MAX_SUBSCRIPTIONS+6},(_,i)=>push.subscribe(owner,{...subscription,endpoint:`${subscription.endpoint}-c${i}`})))
+    assert.equal(results.filter(r=>r.status==='fulfilled').length,MAX_SUBSCRIPTIONS)
+    const {rows:[{n}]}=await db.service(tx=>tx.query('select count(*)::int as n from public.push_subscriptions where user_id=$1',[owner]))
+    assert.equal(n,MAX_SUBSCRIPTIONS)
+  })
+  // 보안 점검 158·141: 끄기는 행을 지우고, 공용 브라우저는 지금 등록한 계정만 받는다
+  test('revoke deletes the row and a shared endpoint moves to the newest account',async()=>{
+    const first=await user(),second=await user(),push=createPushService(db,config,{send:async()=>({statusCode:201})})
+    const shared={...subscription,endpoint:`${subscription.endpoint}-shared`}
+    const id=await push.subscribe(first,shared)
+    await push.subscribe(second,shared)
+    const rows=await db.service(tx=>tx.query('select user_id from public.push_subscriptions where endpoint=$1',[shared.endpoint]))
+    assert.deepEqual(rows.rows.map(r=>r.user_id),[second])
+    assert.equal((await push.identify(first,shared.endpoint)).id,null)
+    const mine=(await push.identify(second,shared.endpoint)).id
+    await push.revoke(second,mine)
+    const left=await db.service(tx=>tx.query('select count(*)::int as n from public.push_subscriptions where endpoint=$1',[shared.endpoint]))
+    assert.equal(left.rows[0].n,0)
+    assert.ok(id)
+  })
   test('unconfigured push fails closed',async()=>{
     const owner=await user(),push=createPushService(db,{})
     assert.equal((await push.status(owner)).enabled,false)
