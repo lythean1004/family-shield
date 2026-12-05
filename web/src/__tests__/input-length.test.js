@@ -9,7 +9,7 @@ const screen = buildSync({
   stdin: {
     contents: `import { renderToStaticMarkup } from 'react-dom/server'
       import { Outlet, Route, Routes } from 'react-router-dom'
-      import { StaticRouter } from 'react-router-dom/server'
+      import { StaticRouter } from 'react-router-dom'
       import InputScreen from '../screens/InputScreen.jsx'
       export const render = text => renderToStaticMarkup(
         <StaticRouter location="/check/input"><Routes>

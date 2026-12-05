@@ -13,7 +13,7 @@ import { officialLinkReviewCases } from '../../../packages/core/test/fixtures/of
 const bundled = buildSync({
   stdin: {
     contents: `import { renderToStaticMarkup } from 'react-dom/server';
-      import { StaticRouter } from 'react-router-dom/server';
+      import { StaticRouter } from 'react-router-dom';
       import ResultView from '../components/ResultView.jsx';
       export const render = result => renderToStaticMarkup(
         <StaticRouter location="/check/result"><ResultView result={result} /></StaticRouter>);`,
