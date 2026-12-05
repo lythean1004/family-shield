@@ -6,7 +6,7 @@ REPO=/srv/family-shield/repo
 mkdir -p /srv/family-shield/backup
 chmod 700 /srv/family-shield/backup
 
-for u in family-shield-purge.service family-shield-purge.timer family-shield-backup.service family-shield-backup.timer \n         family-shield-backup-expire.service family-shield-backup-expire.timer; do
+for u in family-shield-purge.service family-shield-purge.timer family-shield-backup.service family-shield-backup.timer family-shield-backup-expire.service family-shield-backup-expire.timer; do
   sudo -n install -m 644 "$REPO/deploy/systemd/$u" "/etc/systemd/system/$u"
 done
 sudo -n systemctl daemon-reload
