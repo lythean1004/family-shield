@@ -10,7 +10,12 @@ const coreSrc = fileURLToPath(new URL('../packages/core/src', import.meta.url))
 export default defineConfig({
   resolve: { alias: { '@core': coreSrc } },
   server: {
-    fs: { allow: ['..'] },
+    // 개발 서버가 내줄 수 있는 폴더: web/과 공유 코드(packages/core/src)만. private/는 명시적으로 막는다
+    // (2026-12-04 보안 점검 #81). deny는 Vite 기본값을 덮어쓰므로 기본값도 함께 적는다.
+    fs: {
+      allow: ['.', coreSrc],
+      deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/private/**'],
+    },
     // 개발: /api(1회용 결과 조회)는 로컬 스킬 서버로. 운영에서는 Nginx가 같은 경로를 넘긴다.
     proxy: { '/api': 'http://127.0.0.1:3000' },
   },
