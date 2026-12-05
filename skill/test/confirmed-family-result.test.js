@@ -36,8 +36,8 @@ function fixture(overrides = {}, { hasRequest = true, consent = true } = {}) {
         [row.id, row.created_by, row.circle_id, row.receipt_hash].every((value, index) => value === params[index])
       return { rows: matches ? [structuredClone(row)] : [] }
     }
-    if (sql.includes('m.name_for_parent') && sql.includes('and ch.receipt_hash=$1')) {
-      return { rows: hasRequest && params[0] === row.receipt_hash ? [structuredClone(row)] : [] }
+    if (sql.includes('m.name_for_parent') && sql.includes('(ch.receipt_hash=$2 or ch.case_key=$3)')) {
+      return { rows: hasRequest && params[0] === row.created_by && params[1] === row.receipt_hash ? [structuredClone(row)] : [] }
     }
     if (sql.includes('m.name_for_parent')) return { rows: [structuredClone(row)] }
     if (sql.includes('pg_advisory_xact_lock')) return { rows: [] }
@@ -45,9 +45,10 @@ function fixture(overrides = {}, { hasRequest = true, consent = true } = {}) {
       return { rows: ['family_alert', 'impersonation_check', 'check_log'].map(item => ({ item, granted: consent || item !== 'impersonation_check' })) }
     }
     if (sql.includes('select user_id,relation')) return { rows: [{ user_id: guardian, relation: '딸' }] }
-    if (sql.includes('select id from public.checks where receipt_hash')) {
-      return { rows: params[0] === row.receipt_hash ? [{ id: checkId }] : [] }
+    if (sql.includes('select id,level from public.checks')) {
+      return { rows: params[1] === row.receipt_hash ? [{ id: checkId, level: row.level }] : [] }
     }
+    if (sql.includes('set local role') || sql.includes('update public.checks')) return { rows: [] }
     if (sql.includes('insert into public.confirm_requests')) {
       hasRequest = true
       counts.requests++

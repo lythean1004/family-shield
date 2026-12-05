@@ -7,6 +7,8 @@
  * 실패하면 ok: false와 이유를 반환한다 → 호출자가 고정 안내로 전환한다.
  */
 import { AI_ALLOWED_SIGNALS, IMPERSONATION_TYPES, ALLOWED_RELATIONS } from "./signals.js";
+import { CALLBACK_NUMBER_SOURCE, normalizePhoneNumber } from "./phone-number.js";
+import { findLinks } from "./links.js";
 
 // 설명 문장 하나를 걸러내는 규칙 (PRD 9-6)
 const SENTENCE_BLOCK_RE = [
@@ -26,21 +28,54 @@ const SENTENCE_BLOCK_RE = [
   /사기(?:\s*(?:문자|메시지|전화))?\s*(?:입니다|이에요|예요|이다|다)\s*[.!…]*\s*$/u,
 ];
 
-/** 화면에 낼 수 있는 완결된 문장만 남긴다. 평문 QR·ATM 같은 약어는 한국어 안내에 쓸 수 있다. */
-export function filterExplanation(sentences) {
+// 2026-12-05 보안 점검 #6: 전화번호는 근거 카드에서 허락한 번호만. 112·118 같은 짧은 번호도 번호로 본다.
+// 짧은 번호 모양이라도 바로 뒤에 금액·단위가 오면(100만 원, 120%) 번호가 아니다.
+const PHONE_RE = new RegExp(CALLBACK_NUMBER_SOURCE, "gu");
+const SHORT_CODE_RE = /^1\d{2,3}$/;
+const AMOUNT_AFTER_RE = /^\s*(?:만|천|억|원|%|퍼센트|개|명|일|시간|시|분|초|년|월|회|건|배|살|세|달|주|평|층|kg|km|cm|mm)/u;
+
+/** 허락한 번호는 지운 문장을, 허락하지 않은 번호가 있으면 null을 돌려준다. */
+function withoutAllowedPhones(sentence, allowedPhones) {
+  let rest = "", last = 0;
+  for (const m of sentence.matchAll(PHONE_RE)) {
+    const end = m.index + m[0].length;
+    if (allowedPhones.has(normalizePhoneNumber(m[0]))) {
+      rest += sentence.slice(last, m.index) + " ";
+      last = end;
+      continue;
+    }
+    if (SHORT_CODE_RE.test(m[0]) && AMOUNT_AFTER_RE.test(sentence.slice(end))) continue;
+    return null;
+  }
+  return rest + sentence.slice(last);
+}
+
+/**
+ * 화면에 낼 수 있는 완결된 문장만 남긴다. 평문 QR·ATM 같은 약어는 한국어 안내에 쓸 수 있다.
+ * @param {unknown[]} sentences
+ * @param {{ allowedPhones?: Iterable<string> }} [options] - 근거 카드에 있는 번호(표기 무관). 없으면 번호 문장은 모두 버린다
+ */
+export function filterExplanation(sentences, { allowedPhones = [] } = {}) {
+  const allowed = new Set([...allowedPhones].map(normalizePhoneNumber));
   return sentences.filter(s => typeof s === "string").map(s => s.trim())
-    .filter(s => [...s].length <= 40 && /\p{Script=Hangul}/u.test(s) &&
-      !/[^\p{Script=Hangul}A-Za-z0-9 .,!?…·'"‘’“”()%-]/u.test(s) &&
-      !SENTENCE_BLOCK_RE.some(re => re.test(s)))
+    .filter(s => {
+      if (!([...s].length <= 40 && /\p{Script=Hangul}/u.test(s) &&
+        !/[^\p{Script=Hangul}A-Za-z0-9 .,!?…·'"‘’“”()%-]/u.test(s))) return false;
+      // #173: 스킴 없는 주소(naver.com, evil.xyz/login)도 링크 찾기와 같은 규칙으로 잡는다
+      if (findLinks(s).length) return false;
+      const rest = withoutAllowedPhones(s, allowed);
+      return rest !== null && !SENTENCE_BLOCK_RE.some(re => re.test(rest));
+    })
     .slice(0, 3);
 }
 
 /**
  * @param {unknown} raw - JSON.parse 결과
  * @param {Set<string>} [allowedCardIds] - 허용된 근거 카드 ID 집합
+ * @param {{ allowedPhones?: Iterable<string> }} [options] - 근거 카드에 있는 전화번호(없으면 번호 문장은 모두 버림)
  * @returns {{ ok: true, data: object } | { ok: false, reason: string }}
  */
-export function validate(raw, allowedCardIds = new Set()) {
+export function validate(raw, allowedCardIds = new Set(), { allowedPhones = [] } = {}) {
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
     return { ok: false, reason: "출력이 객체가 아님" };
   }
@@ -87,7 +122,7 @@ export function validate(raw, allowedCardIds = new Set()) {
     return { ok: false, reason: "explanation_for_parent가 배열이 아님" };
   }
 
-  const explanation = filterExplanation(rawExp);
+  const explanation = filterExplanation(rawExp, { allowedPhones });
 
   return {
     ok: true,

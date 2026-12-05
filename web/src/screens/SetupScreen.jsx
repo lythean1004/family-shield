@@ -108,7 +108,7 @@ export default function SetupScreen() {
     {session && !parentCircle && <section className="setup-form" aria-label="부모님 초대">
       <p className="screen-body">부모님과 함께 있을 때 코드를 알려드리세요. 부모님 휴대폰에서 직접 동의해 주세요.</p>
       <label>부모님과 나의 관계<select value={relation} onChange={e=>setRelation(e.target.value)}>{['딸','아들','배우자','가족'].map(r=><option key={r}>{r}</option>)}</select></label>
-      <ActionButton disabled={busy} onClick={()=>run(async()=>setInvite(await api('/circle/invite',{relation})))}>부모님 초대 코드 만들기</ActionButton>
+      <ActionButton disabled={busy} onClick={()=>run(async()=>setInvite(await api('/circle/invite',{relation,guardianId:session.userId})))}>부모님 초대 코드 만들기</ActionButton>
       {invite && <div role="status" className="invite-box">
         <p className="screen-body"><strong>부모님 휴대폰 카메라로 이 QR을 찍게 해 주세요.</strong> 찍으면 초대 코드가 자동으로 들어가요.</p>
         {qr && <img className="invite-qr" src={qr} width="280" height="280" alt="부모님 초대 QR 코드" />}

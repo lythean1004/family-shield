@@ -12,6 +12,7 @@ const MESSAGES = {
   push_failed:'알림을 보내지 못했어요. 알림 권한을 확인한 뒤 다시 켜 주세요.',
   too_many_devices:'알림을 받을 기기가 너무 많이 등록돼 있어요. 운영자에게 알려 주세요.',
   login_unavailable:'지금은 로그인 기능을 쓸 수 없어요. 잠시 뒤 다시 해 주세요.',
+  session_changed:'다른 계정으로 바뀌었어요. 화면을 새로 고친 뒤 다시 해 주세요.',
   push_unconfigured:'서버 알림 설정을 준비하고 있어요.',
   subscription:'이 기기의 알림 정보를 확인하지 못했어요. 알림을 다시 켜 주세요.',
 }

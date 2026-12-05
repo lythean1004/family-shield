@@ -52,6 +52,14 @@ const FIXED = {
     "확실하지 않으면 메시지 속 번호나 링크가 아닌, 직접 찾은 공식 번호로 확인하세요.",
 };
 
+/**
+ * 2026-12-05 보안 점검 #20: 통화 중 경고의 [도움이 필요해요] 버튼은 판정이 아니라 도움 안내로 답한다.
+ * 버튼 글자가 폴백(판별)으로 와도 같은 답이 나가게 서버가 먼저 받는다. 문구는 오픈빌더 ‘이미 당했어요’ 블록과 같다
+ * (docs/kakao-openbuilder-setup.md 3단계, 번호는 근거 카드에서 확인된 112만).
+ */
+export const KAKAO_HELP_UTTERANCE = "도움이 필요해요";
+export const KAKAO_HELP_TEXT = "지금 바로 112에 전화해 주세요.\n돈을 보냈다면 은행에도 바로 알려야 합니다.\n이 휴대폰 말고 다른 전화로 거는 것이 안전합니다.";
+
 const LEVEL_TEXT = {
   위험: "⚠️ 위험",
   주의: "⚡ 주의",
@@ -168,8 +176,12 @@ export async function handleRequest(params, cfg) {
     return {
       status: 200,
       // F4-4 끊기 안내가 첫 줄, F4-8 한계 문구는 빠른 경로에도 붙인다
-      body: simpleText(FIXED.CALL_IN_PROGRESS + FIXED.DISCLAIMER, [quickReply.message("도움이 필요해요", "도움이 필요해요")]),
+      body: simpleText(FIXED.CALL_IN_PROGRESS + FIXED.DISCLAIMER, [quickReply.message(KAKAO_HELP_UTTERANCE, KAKAO_HELP_UTTERANCE)]),
     };
+  }
+
+  if (typeof utterance === "string" && utterance.trim() === KAKAO_HELP_UTTERANCE) {
+    return { status: 200, body: simpleText(KAKAO_HELP_TEXT, [quickReply.message("처음으로", "처음으로")]) };
   }
 
   if (!utterance || utterance.trim().length < 2) {
@@ -295,6 +307,14 @@ export async function handleAnalyze(params, cfg) {
 }
 
 /**
+ * 접속 기록에 남길 경로. 가족 요청 ID와 동작 이름(respond·suspect)은 남기지 않는다(보안 점검 #157).
+ * @param {string} pathname
+ */
+export function logPath(pathname) {
+  return /^\/api\/confirm\/./.test(pathname) ? "/api/confirm/:id" : pathname;
+}
+
+/**
  * Node http.createServer 콜백.
  * @param {object} config  loadConfig()의 config 객체
  */
@@ -325,7 +345,9 @@ export function makeHandler(config) {
   // 도메인 생성일(D41): 등록 도메인 이름만 RDAP에 묻는다. 설정 일수가 0이거나 없으면 끈다(시험 설정은 기본으로 꺼짐).
   const domainAge = config.domainAge !== undefined ? config.domainAge
     : config.domainAgeDays > 0
-      ? createDomainAgeChecker({ thresholdDays: config.domainAgeDays, timeoutMs: config.domainAgeTimeoutMs || 2500, includeStats: true })
+      ? createDomainAgeChecker({ thresholdDays: config.domainAgeDays, timeoutMs: config.domainAgeTimeoutMs || 2500, includeStats: true,
+          // R10과 같은 국내 피싱 목록: 목록에 있는 도메인은 생성일을 묻지 않는다
+          localList: phishingList })
       : null;
   // F4-9 호출 한도 + 동시성 제한. 프로세스 안에서만 동작(운영에서는 Redis로 교체, [임시]).
   const rateLimiter = createRateLimiter({
@@ -341,11 +363,12 @@ export function makeHandler(config) {
       res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...extraHeaders });
       res.end(JSON.stringify(body));
       // 원문 없이 상태 코드·경과시간만 기록 (PRD 13-3). 토큰 값은 가린다(13-4).
-      console.log(`${new Date().toISOString()} ${req.method} ${new URL(req.url, 'http://local').pathname} ${status} ${Date.now() - started}ms`);
+      console.log(`${new Date().toISOString()} ${req.method} ${logPath(new URL(req.url, 'http://local').pathname)} ${status} ${Date.now() - started}ms`);
     }
 
     if (req.method === "GET" && req.url === "/health") {
-      return send(200, { ok: true, model: config.ai.model });
+      // AI_ENABLED=0(긴급 끄기)이면 모델 이름 대신 꺼짐으로 알린다
+      return send(200, config.ai?.enabled === false ? { ok: true, ai: "disabled", model: null } : { ok: true, model: config.ai.model });
     }
 
     if (authApi && await authApi(req, send, readBody)) return;
@@ -434,6 +457,13 @@ export function makeHandler(config) {
 
     const parsed = readRequest(payload);
     if (!parsed) return send(400, { error: "invalid kakao payload" });
+
+    // 2026-12-05 보안 점검 #100·#20: 통화 중 끊기 경고와 [도움이 필요해요] 안내는 정해 둔 글이라
+    // AI·외부 조회 없이 한도보다 먼저 보낸다(한도에 걸려도 “잠시 뒤 다시”가 아니라 끊으라고 답한다)
+    if (isAffirmativeParentAnswer(parsed.parentInputs?.call_in_progress) || parsed.text.trim() === KAKAO_HELP_UTTERANCE) {
+      const { status, body } = await handleRequest({ utterance: parsed.text, parentInputs: parsed.parentInputs ?? {} }, { ai: null, signalMetrics });
+      return send(status, body);
+    }
 
     // 카카오 스킬에도 같은 한도·동시성을 건다(botUserKey 우선).
     const key = clientKey(req, parsed.botUserKey);
