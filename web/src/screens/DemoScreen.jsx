@@ -76,7 +76,7 @@ export default function DemoScreen() {
           ) : (
             <div className="screen-actions">
               <p className="screen-body">이미 링크를 눌렀다면 이렇게 안내해요.</p>
-              <ActionButton variant="primary" onClick={() => navigate('/help')}>
+              <ActionButton variant="primary" onClick={() => navigate('/help', { state: { practice: true } })}>
                 사후 대응 보기
               </ActionButton>
             </div>

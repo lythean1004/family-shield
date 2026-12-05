@@ -2,8 +2,12 @@ import { StrictMode, useEffect, useLayoutEffect, useState, useSyncExternalStore 
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
+import { captureSharedText } from './data/share.js'
 import { applyContrast, CONTRAST_KEY, ContrastContext, nextPref, readPref, resolveContrast } from './data/contrast-pref.js'
 import { applyTextSize, readTextSize, TEXT_SIZE_KEY } from './data/text-size-pref.js'
+
+// 공유받은 문자 원문(/share?text=…)을 화면을 그리기 전에 메모리로 옮기고 주소창·방문 기록에서 지운다(보안 점검 #153)
+captureSharedText()
 
 const more = window.matchMedia?.('(prefers-contrast: more)')
 const forced = window.matchMedia?.('(forced-colors: active)')

@@ -1,6 +1,6 @@
 // 라우팅 뼈대 (docs/frontend-structure.md 2장: 앱 하나, 화면은 역할별)
 // 화면은 디자인 토큰 + React 컴포넌트로 직접 구현한다(코드가 디자인 산출물, D31).
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { BrowserRouter, Routes, Route, Link, Navigate, Outlet } from 'react-router-dom'
 import './App.css'
 
@@ -19,7 +19,7 @@ import WhoScreen        from './screens/WhoScreen.jsx'
 import CallResultScreen from './screens/CallResultScreen.jsx'
 import NoLinkFooter     from './components/NoLinkFooter.jsx'
 import TopNav           from './components/TopNav.jsx'
-import { loadCurrentResult } from './data/session.js'
+import { listenForLogout, loadCurrentResult } from './data/session.js'
 import SettingsScreen   from './screens/SettingsScreen.jsx'
 import ShareScreen       from './screens/ShareScreen.jsx'
 import QuizScreen        from './screens/QuizScreen.jsx'
@@ -51,6 +51,10 @@ function AnalyzeDraft() {
 }
 
 export default function App() {
+  // 다른 탭에서 로그아웃하면 이 탭의 결과도 지운다. 결과·가족 화면은 새로 그려 지난 내용을 숨긴다(보안 점검 #166)
+  useEffect(() => listenForLogout(() => {
+    if (/^\/(check|family)\//.test(window.location.pathname)) window.location.reload()
+  }), [])
   return (
     <BrowserRouter>
       {/* B10: 키보드·화면 읽기 사용자가 본문으로 바로 가는 링크. 초점을 받을 때만 보인다 */}

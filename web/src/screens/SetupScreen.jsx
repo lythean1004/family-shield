@@ -5,10 +5,14 @@ import NoLinkFooter from '../components/NoLinkFooter.jsx'
 import SpeakButton from '../components/SpeakButton.jsx'
 import QRCode from 'qrcode'
 import { api, getSession } from '../data/api.js'
+import { logout } from '../data/logout.js'
 import { buildInviteUrl, readSetupHash, INVITE_SHARE_TEXT } from '../data/invite.js'
 import { SERVICE_PERIOD_NOTICE } from '../data/legal.js'
 import { CONSENT_STEPS, CONSENT_VERSION, emptySelection, selectAll, setChoice, isComplete, consentPlan, comprehensionQuestion, quizQueue } from '../data/consent.js'
 export { CONSENT_VERSION }
+
+// 시연 계정은 다시 로그인할 방법이 없다(보안 점검 #15)
+export const LOGOUT_WARNING = '로그아웃하면 이 계정을 다시 찾을 수 없어요. 꼭 필요할 때만 누르세요.'
 
 export default function SetupScreen() {
   const [session,setSession] = useState(undefined)
@@ -69,7 +73,7 @@ export default function SetupScreen() {
   const question = comprehensionQuestion(session?.members, parentCircle?.id)
   const login = (event) => {
     event.preventDefault()
-    run(async()=>{const data=await api(role==='parent'?'/auth/join':'/auth/demo',{code,over14});setSession(data.session);setCode('');setSelection(emptySelection());setQuiz(null)})
+    run(async()=>{const data=await api(role==='parent'?'/auth/join':'/auth/demo',{code,over14});setSession(data.session);setCode('');setInvited(false);setSelection(emptySelection());setQuiz(null)})
   }
   // 고른 대로 저장(가족 보내기를 묻기보다 먼저). 가족 보내기를 허락했으면 이해 확인으로
   const save = () => run(async()=>{
@@ -157,7 +161,8 @@ export default function SetupScreen() {
     })()}
     {parentCircle && !needsConsent && (quiz===null||quiz==='done') && <section><h2 className="screen-title">가족이 연결됐어요</h2><p className="screen-body">허락한 내용은 설정에서 바꿀 수 있어요. 알림 도착 시험은 따로 확인해야 해요.</p><Link to="/check/input" className="action-btn action-btn--primary">가상 문자로 확인하기</Link></section>}
     {session && invited && <p role="status" className="screen-body">링크로 들어오셨지만 이 기기는 이미 다른 계정으로 연결돼 있어요. 아래 [로그아웃]을 누르면 코드가 들어간 화면으로 바뀌어요.</p>}
-    {session && <div className="screen-actions"><ActionButton variant="secondary" disabled={busy} onClick={()=>run(async()=>{await api('/auth/logout',{});sessionStorage.clear();setSession(null);setInvite(null)})}>로그아웃</ActionButton></div>}
+    {/* 로그아웃: 이 기기 알림 해제 → 로그아웃 → 모든 탭의 결과 지우기(보안 점검 #141 #166). 계정은 되찾을 수 없다는 경고(#15) */}
+    {session && <div className="screen-actions"><p className="screen-body">{LOGOUT_WARNING}</p><ActionButton variant="secondary" disabled={busy} onClick={()=>run(async()=>{await logout();sessionStorage.clear();setSession(null);setInvite(null)})}>로그아웃</ActionButton></div>}
     <NoLinkFooter/>
   </main>
 }

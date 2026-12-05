@@ -6,8 +6,9 @@
  *  - 처음 누르면 판정·이유·한계 문구를 순서대로 읽는다.
  *  - 읽는 중에 다시 누르면 멈춘다.
  *  - 읽기가 끝나면 버튼 라벨이 "다시 듣기"로 바뀐다.
+ *  - 화면을 떠나거나(다른 화면·앱으로 이동) 읽을 내용이 바뀌면 이 버튼이 시작한 읽기를 멈춘다(보안 점검 #127).
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 function pickKoreanVoice(synth) {
   const voices = synth.getVoices()
@@ -18,6 +19,26 @@ export default function SpeakButton({ text, label = '음성으로 듣기', stopL
   const [supported, setSupported] = useState(false)
   const [speaking, setSpeaking] = useState(false)
   const [done, setDone] = useState(false)
+  const utterance = useRef(null) // 이 버튼이 시작한 읽기
+
+  // 이 버튼이 읽는 중일 때만 멈춘다(다른 화면의 읽기는 건드리지 않음)
+  const stopOwn = () => {
+    const synth = typeof window !== 'undefined' ? window.speechSynthesis : null
+    if (utterance.current && synth) synth.cancel()
+    utterance.current = null
+  }
+  useEffect(() => {
+    const onHide = () => { if (document.visibilityState === 'hidden' && utterance.current) { stopOwn(); setSpeaking(false) } }
+    document.addEventListener('visibilitychange', onHide)
+    window.addEventListener('pagehide', onHide)
+    return () => {
+      document.removeEventListener('visibilitychange', onHide)
+      window.removeEventListener('pagehide', onHide)
+      stopOwn() // 화면을 떠날 때
+    }
+  }, [])
+  // 다른 결과로 바뀌면 이전 결과 읽기를 멈춘다
+  useEffect(() => () => { if (utterance.current) { stopOwn(); setSpeaking(false); setDone(false) } }, [text])
 
   // 단일 useEffect: 지원 여부 파악 + 한국어 음성 비동기 로드 + 재생 종료 감지를 한 곳에서 처리.
   useEffect(() => {
@@ -46,6 +67,7 @@ export default function SpeakButton({ text, label = '음성으로 듣기', stopL
     const synth = window.speechSynthesis
     if (speaking) {
       synth.cancel()
+      utterance.current = null
       setSpeaking(false)
       return
     }
@@ -53,9 +75,10 @@ export default function SpeakButton({ text, label = '음성으로 듣기', stopL
     u.lang = 'ko-KR'
     const v = pickKoreanVoice(synth)
     if (v) u.voice = v
-    u.onend = () => { setSpeaking(false); setDone(true) }
-    u.onerror = () => setSpeaking(false)
+    u.onend = () => { if (utterance.current !== u) return; utterance.current = null; setSpeaking(false); setDone(true) }
+    u.onerror = () => { if (utterance.current !== u) return; utterance.current = null; setSpeaking(false) }
     synth.cancel()
+    utterance.current = u
     synth.speak(u)
     setSpeaking(true)
     setDone(false)

@@ -7,14 +7,14 @@
  * 돈·정보는 active 번호(112) 안내만 한다.
  */
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import StepList from '../components/StepList.jsx'
 import CallButton from '../components/CallButton.jsx'
 import ActionButton from '../components/ActionButton.jsx'
 import NoLinkFooter from '../components/NoLinkFooter.jsx'
 import { POLICE, sourceText } from '../data/contacts.js'
 import { confirmStore } from '../data/confirm.js'
-import { loadCurrentRequestId } from '../data/session.js'
+import { deviceSuspectTarget } from '../data/session.js'
 
 const CHOICES = [
   { id: 'link',  label: '링크를 눌렀어요',     infected: true },
@@ -33,6 +33,8 @@ const INFECTED_STEPS = [
 
 export default function HelpScreen() {
   const navigate = useNavigate()
+  // 예시(연습) 화면에서 왔으면 실제 가족 요청에 알리지 않는다(보안 점검 #80)
+  const practice = useLocation().state?.practice === true
   const [choice, setChoice] = useState(null)
   const [error,setError] = useState('')
   const picked = CHOICES.find((c) => c.id === choice)
@@ -40,8 +42,8 @@ export default function HelpScreen() {
   const pick = (c) => {
     setChoice(c.id)
     // 링크·앱이면 진행 중인 가족 확인 요청에 표시 → 보호자 화면이 "다른 방법으로 연락"(F6-3, C3)
-    const reqId = loadCurrentRequestId()
-    if (c.infected && reqId) confirmStore.markDeviceSuspect(reqId).catch(()=>setError('가족에게 알리지 못했어요. 다른 기기로 직접 연락해 주세요.'))
+    const reqId = deviceSuspectTarget(c, { practice })
+    if (reqId) confirmStore.markDeviceSuspect(reqId).catch(()=>setError('가족에게 알리지 못했어요. 다른 기기로 직접 연락해 주세요.'))
   }
 
   return (

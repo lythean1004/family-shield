@@ -18,14 +18,13 @@ import LevelMeter from './LevelMeter.jsx'
 import FlowSteps from './FlowSteps.jsx'
 import SignalList from './SignalList.jsx'
 import Warning112 from './Warning112.jsx'
-import LimitNotice, { LIMIT_NOTICE } from './LimitNotice.jsx'
+import LimitNotice from './LimitNotice.jsx'
 import ActionButton from './ActionButton.jsx'
 import CallButton from './CallButton.jsx'
 import MisjudgeLink from './MisjudgeLink.jsx'
 import SpeakButton from './SpeakButton.jsx'
-import { levelKey, verdictDescription, AI_FALLBACK_TEXT } from '../data/result.js'
-import { SHORT_URL_TEXT, OFFICIAL_LINK_TEXT, AI_EXPLANATION_NOTE, AI_EXPLANATION_ELSEWHERE_TEXT } from '../../../packages/core/src/fixed-text.js'
-import { aiStateNotice } from '../../../packages/core/src/ai-state.js'
+import { levelKey, verdictDescription, resultReasons, resultSpeechText, TODO_TEXT } from '../data/result.js'
+import { SHORT_URL_TEXT, OFFICIAL_LINK_TEXT, AI_EXPLANATION_NOTE } from '../../../packages/core/src/fixed-text.js'
 import { POLICE, sourceText } from '../data/contacts.js'
 
 export default function ResultView({
@@ -35,17 +34,8 @@ export default function ResultView({
   const key = levelKey(result.level)
   const type = result.impersonation_type
   const who = familyName || result.impersonated_relation || '가족'
-  const explanation = result.explanation_for_parent ?? []
-  // AI 사용 상태(카카오 답과 같은 고정 문장, docs/plan-kakao-web-consistency.md). 저장 전 버전 결과는 옛 필드로 짐작
-  const aiState = result.ai_state
-    ?? (result.ai_skipped === 'health' ? 'health' : result.ai_consent === false ? 'declined' : null)
-  const stateNotice = aiStateNotice(aiState)
-  const aiWritten = explanation.length > 0 && !result.fallback_used
-  let reasons = aiWritten ? explanation.slice(0, 3) : []
-  if (key !== 'check' && !aiWritten) {
-    // AI 설명은 저장하지 않는다(A안): 카카오에서 온 결과면 설명이 어디 있는지만 알린다
-    reasons = aiState === 'explained' ? [AI_EXPLANATION_ELSEWHERE_TEXT] : stateNotice ? [] : [AI_FALLBACK_TEXT]
-  }
+  // 화면과 읽어주기가 같은 이유 문장을 쓴다('확인 필요'는 AI 문장 없음, 보안 점검 #123)
+  const { reasons, aiWritten, stateNotice } = resultReasons(result)
 
   const askFamily = () => {
     if (demo) return navigate('/demo')
@@ -53,18 +43,11 @@ export default function ResultView({
     navigate('/check/wait')
   }
   const toContacts = () => navigate('/contacts')
-  const toHelp = () => navigate('/help')
+  // 예시에서 누른 도움은 연습이라 실제 가족 요청에 표시하지 않는다(보안 점검 #80)
+  const toHelp = () => navigate('/help', demo ? { state: { practice: true } } : undefined)
 
-  // F4-12 음성 읽기: 판정 + 이유(최대 3문장) + 한계 문구
-  const speakText = [
-    verdictDescription(result.level, type),
-    ...reasons,
-    ...(aiWritten ? [AI_EXPLANATION_NOTE] : []),
-    ...(stateNotice ? [stateNotice] : []),
-    ...(result.signals_final?.includes('SIG_SHORT_URL') ? [SHORT_URL_TEXT] : []),
-    ...(key === 'check' && result.signals_final?.includes('SIG_OFFICIAL_LINK') ? [OFFICIAL_LINK_TEXT] : []),
-    LIMIT_NOTICE, // 화면과 같은 project.md 문장(2026-11-11 결정 B)
-  ].join(' ')
+  // F4-12 음성 읽기: 화면의 단계·판정·지금 할 일·112 경고·이유·한계를 화면 순서대로(보안 점검 #113)
+  const speakText = resultSpeechText(result)
 
   // 가족에게 물어볼 수 있는 결과에서만 3단계 진행 표시를 보여 준다
   const canAskFamily = hasFamilyConsent && (key !== 'danger' || type === 'family')
@@ -89,7 +72,7 @@ export default function ResultView({
         <section className="todo-card" aria-labelledby="todo-title">
           <h2 className="todo-card__title" id="todo-title">지금 할 일</h2>
           <p className="todo-card__text">
-            {key === 'danger' ? '링크를 누르지 말고, 돈을 보내지 마세요.' : '링크를 누르지 마세요.'}
+            {TODO_TEXT[key]}
           </p>
         </section>
       )}

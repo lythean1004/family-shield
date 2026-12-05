@@ -29,6 +29,16 @@ export const DEV_FAMILY = {
   guardian: { callName: '지은이', relation: '딸', phone: '010-0000-1234' },
 }
 
+// 부모님 화면(P8)에 보이는 ‘누르지 마세요’·‘기다려 주세요’ 답 안내. 전화 약속은 ‘전화할게요’ 답에만(보안 점검 #147).
+// 다른 답은 부모님이 원래 알던 번호로 직접 확인하는 방법을 알려 준다.
+export function parentAnswerLine(answer, who = '가족') {
+  switch (answer) {
+    case ANSWERS_LINK.DONT_PRESS: return `링크를 누르지 마세요. 더 궁금하면 휴대폰 연락처에 있는 원래 번호로 ${who}에게 직접 전화해 보세요.`
+    case ANSWERS_LINK.WAIT: return `아무것도 누르지 말고 기다리세요. 급하면 휴대폰 연락처에 있는 원래 번호로 ${who}에게 직접 전화해 보세요.`
+    default: return '' // ‘전화할게요’ 답은 화면 제목이 "곧 전화할 거예요."(AnswerScreen)
+  }
+}
+
 export function toGuardianSummary(result, senderLast4 = null) {
   return { level:result.level, signals_final:[...(result.signals_final ?? [])],
     impersonated_relation:result.impersonated_relation ?? null,

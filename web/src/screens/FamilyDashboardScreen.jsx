@@ -11,6 +11,7 @@ import ActionButton from '../components/ActionButton.jsx'
 import NoLinkFooter from '../components/NoLinkFooter.jsx'
 import { confirmStore, DEV_FAMILY, formatTime, ANSWERS, ANSWERS_LINK, REQUEST_TYPES } from '../data/confirm.js'
 import { levelKey } from '../data/result.js'
+import { isAuthError } from '../data/api.js'
 
 const WINDOW_MS = 24 * 60 * 60 * 1000
 const ANSWER_LABEL = {
@@ -28,6 +29,7 @@ export default function FamilyDashboardScreen() {
   const [requests, setRequests] = useState([])
   const [error,setError] = useState('')
   const [sendingId,setSendingId] = useState(null)
+  const [signedOut,setSignedOut] = useState(false) // 로그인이 끊김(보안 점검 #70)
 
   // 2026-12-03 개선안: 요청을 열지 않고 카드에서 바로 답한다(2번 → 1번).
   // ‘제가 보냈어요’는 한 번 더 묻는 단계가 있어 원래 화면에서만 답한다.
@@ -35,13 +37,25 @@ export default function FamilyDashboardScreen() {
     if (sendingId) return
     setSendingId(req.id); setError('')
     try { await confirmStore.respond(req.id, a); navigate(`/family/req/${req.id}/done`) }
-    catch (e) { setError(e.message) } finally { setSendingId(null) }
+    catch (e) {
+      if (isAuthError(e)) { setRequests([]); setSignedOut(true) } else setError(e.message)
+    } finally { setSendingId(null) }
   }
 
   useEffect(() => {
+    // 가장 나중에 보낸 조회의 답만 쓴다. 로그인이 끊기면 지난 요청 카드를 숨긴다(보안 점검 #70)
+    let latest = 0
     const load = async () => {
-      try{const list = await confirmStore.listRecent(WINDOW_MS);setRequests(list);setError('')}
-      catch(e){setError(e.message)}
+      const mine = ++latest
+      try{
+        const list = await confirmStore.listRecent(WINDOW_MS)
+        if (mine !== latest) return
+        setRequests(list);setSignedOut(false);setError('')
+      }
+      catch(e){
+        if (mine !== latest) return
+        if (isAuthError(e)) { setRequests([]); setSignedOut(true); setError('') } else setError(e.message)
+      }
     }
     load()
     const timer = setInterval(load, 3000)
@@ -57,7 +71,12 @@ export default function FamilyDashboardScreen() {
       </p>
       {error && <p role="alert" className="screen-body">{error}</p>}
 
-      {requests.length === 0 ? (
+      {signedOut ? (
+        <section role="alert">
+          <p className="screen-body">로그인이 끊겼어요. 다시 들어와야 요청을 볼 수 있어요.</p>
+          <ActionButton onClick={() => navigate('/setup')}>로그인 확인</ActionButton>
+        </section>
+      ) : requests.length === 0 ? (
         <p className="screen-body dashboard-empty">최근 24시간 안에 온 요청이 없어요.</p>
       ) : (
         <ul className="dashboard-list">

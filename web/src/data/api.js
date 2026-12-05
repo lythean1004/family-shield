@@ -29,3 +29,5 @@ export async function api(path, body, { fetchImpl = fetch } = {}) {
   return data
 }
 export const getSession = () => api('/auth/session').then(data => data.session)
+// 로그인이 끊기거나 이 계정으로 볼 수 없는 응답(보안 점검 #70)
+export const isAuthError = error => error?.status === 401 || error?.status === 403

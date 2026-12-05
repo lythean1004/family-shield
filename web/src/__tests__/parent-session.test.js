@@ -1,6 +1,5 @@
 import { beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
 import {
   beginCurrentResult, bindCurrentRequest, commitResultUpdate, getCurrentRequest,
   loadCurrentRequestId, loadCurrentResult, readFamilyAnswer, canReportOriginalCall,
@@ -93,17 +92,13 @@ test('같은 가족 답을 동시에 확인해도 이미 반영한 서명 결과
   assert.deepEqual((await right).result, signed)
 })
 
-test('구형 탭의 서명이 같은 요청만 복구하고, 연결이 불명확하면 현재 결과를 유지한다', async () => {
+test('구형 탭 형식은 보관 기한을 알 수 없어 결과와 요청을 모두 버린다(보안 점검 #125)', async () => {
   sessionStorage.setItem('fs.current.result', JSON.stringify(a))
   sessionStorage.setItem('fs.current.request', pending.id)
-  assert.deepEqual(loadCurrentResult(), a)
+  assert.equal(loadCurrentResult(), null)
   assert.equal(loadCurrentRequestId(), null)
-  const digest = value => createHash('sha256').update(value).digest('hex')
-  assert.equal(await getCurrentRequest(null, async () => ({ ...pending, sourceReceiptHash: digest(b.receipt) })), null)
-  assert.deepEqual(loadCurrentResult(), a)
-  const same = { ...pending, sourceReceiptHash: digest(a.receipt) }
-  assert.deepEqual(await getCurrentRequest(null, async () => same), same)
-  assert.equal(loadCurrentRequestId(), pending.id)
+  assert.equal(await getCurrentRequest(null, () => assert.fail()), null)
+  assert.equal(sessionStorage.getItem('fs.current.request'), null)
 })
 
 test('원래 번호 통화는 사칭 확인 요청에서만 열고 기기 의심·취소에는 보류한다', () => {

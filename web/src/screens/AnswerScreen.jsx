@@ -16,7 +16,7 @@ import ActionButton from '../components/ActionButton.jsx'
 import Warning112 from '../components/Warning112.jsx'
 import LimitNotice from '../components/LimitNotice.jsx'
 import NoLinkFooter from '../components/NoLinkFooter.jsx'
-import { ANSWERS, ANSWERS_LINK, REQUEST_TYPES } from '../data/confirm.js'
+import { ANSWERS, ANSWERS_LINK, REQUEST_TYPES, parentAnswerLine } from '../data/confirm.js'
 import { levelKey } from '../data/result.js'
 import { readFamilyAnswer } from '../data/session.js'
 
@@ -69,7 +69,7 @@ export default function AnswerScreen() {
       {isLinkCheck && req.answer === ANSWERS_LINK.DONT_PRESS && (
         <>
           <h1 className="screen-title">{whoSubject} <strong>누르지 말라고 했어요.</strong></h1>
-          <p className="screen-body">링크를 누르지 마세요. {whoSubject} 곧 직접 전화할 거예요.</p>
+          <p className="screen-body">{parentAnswerLine(req.answer, who)}</p>
           <Warning112 />
           <div className="screen-actions">
             <ActionButton variant="primary" onClick={done}>확인했어요</ActionButton>
@@ -89,7 +89,7 @@ export default function AnswerScreen() {
       {isLinkCheck && req.answer === ANSWERS_LINK.WAIT && (
         <>
           <h1 className="screen-title">{whoSubject} <strong>잠깐 기다려 달라고 했어요.</strong></h1>
-          <p className="screen-body">아무것도 누르지 말고 기다리세요. 곧 {whoSubject} 직접 전화할 거예요.</p>
+          <p className="screen-body">{parentAnswerLine(req.answer, who)}</p>
           <div className="screen-actions">
             <ActionButton variant="primary" onClick={done}>확인했어요</ActionButton>
           </div>

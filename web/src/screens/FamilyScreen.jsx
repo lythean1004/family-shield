@@ -16,6 +16,7 @@ import CallButton from '../components/CallButton.jsx'
 import NoLinkFooter from '../components/NoLinkFooter.jsx'
 import { ANSWERS, ANSWERS_LINK, REQUEST_TYPES, confirmStore, DEV_FAMILY, formatTime } from '../data/confirm.js'
 import { levelKey } from '../data/result.js'
+import { isAuthError } from '../data/api.js'
 
 export default function FamilyScreen() {
   return (
@@ -46,19 +47,28 @@ function RequestScreen() {
   const [error,setError] = useState('')
   const [sending,setSending] = useState(false)
 
-  // 초기 로드
+  // 주소의 요청이 바뀌면 이전 요청과 확인 상태를 비우고, 늦게 온 이전 응답은 버린다(보안 점검 #29)
   useEffect(() => {
-    if (!id) return
-    confirmStore.get(id).then(setReq).catch(e=>setError(e.message))
+    setReq(null); setConfirmSent(false); setError('')
+    if (!id) return undefined
+    let active = true
+    confirmStore.get(id).then(r => { if (active) setReq(r) }).catch(e => { if (active) setError(e.message) })
+    return () => { active = false }
   }, [id])
 
-  if (!req) return error ? <main id="main" className="mode-guardian"><p role="alert">{error}</p><ActionButton onClick={()=>navigate('/setup')}>로그인 확인</ActionButton></main> : <NoRequest />
+  // 화면의 요청과 주소의 요청이 같을 때만 답 버튼을 보인다
+  if (!req || req.id !== id) return error ? <main id="main" className="mode-guardian"><p role="alert">{error}</p><ActionButton onClick={()=>navigate('/setup')}>로그인 확인</ActionButton></main> : <NoRequest />
 
   const answer = async (a) => {
-    if(sending)return
+    const target = req.id
+    if(sending || target !== id)return
     setSending(true);setError('')
-    try{await confirmStore.respond(id, a);navigate(`/family/req/${id}/done`, { replace: true })}
-    catch(e){setError(e.message);confirmStore.get(id).then(setReq).catch(()=>{})}finally{setSending(false)}
+    try{await confirmStore.respond(target, a);navigate(`/family/req/${target}/done`, { replace: true })}
+    catch(e){
+      setError(e.message)
+      if (isAuthError(e)) setReq(null) // 로그인이 끊기면 요청 내용을 숨긴다
+      else confirmStore.get(target).then(r => { if (r?.id === target) setReq(r) }).catch(()=>{})
+    }finally{setSending(false)}
   }
 
   if (req.state === 'responded') {

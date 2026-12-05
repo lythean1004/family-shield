@@ -13,6 +13,7 @@ import NoLinkFooter from '../components/NoLinkFooter.jsx'
 import TokenExpiredView from '../components/TokenExpiredView.jsx'
 import {
   beginCurrentResult, bindCurrentRequest, fetchResultByToken, getCurrentRequest, loadCurrentResult,
+  loadUnavailableReason, markResultUnavailable, reconcileFamilyAnswer,
 } from '../data/session.js'
 import { confirmStore } from '../data/confirm.js'
 import { loadFamilyConsent } from '../data/consent.js'
@@ -25,10 +26,15 @@ export default function ResultScreen({ fallbackResult, familyName, hasFamilyCons
   const [hasFamilyConsent, setHasFamilyConsent] = useState(consentProp ?? false)
   const [params, setParams] = useSearchParams()
   const token = params.get('t')
-  const [state, setState] = useState(() =>
-    token ? { status: 'loading' } : loadCurrentResult() || fallbackResult
-      ? { status: 'ok', result: loadCurrentResult() ?? fallbackResult } : {status:'empty'},
-  )
+  const [state, setState] = useState(() => {
+    if (token) return { status: 'loading' }
+    const stored = loadCurrentResult()
+    if (stored) return { status: 'ok', result: stored, stored: true }
+    // 받지 못한 결과 링크 뒤의 새로고침: 이전 문자의 결과 대신 "볼 수 없어요"(보안 점검 #18)
+    const gone = loadUnavailableReason()
+    if (gone) return { status: 'gone', reason: gone }
+    return fallbackResult ? { status: 'ok', result: fallbackResult } : { status: 'empty' }
+  })
   const fetched = useRef(null)
   const mounted = useRef(false)
   const [error,setError] = useState('')
@@ -50,6 +56,8 @@ export default function ResultScreen({ fallbackResult, familyName, hasFamilyCons
     if (!token) { fetched.current = null; return }
     // A one-time token is redeemed once even when React repeats the effect.
     if (fetched.current?.token !== token) {
+      // 새 결과 링크가 오면 이전 문자의 결과·가족 요청 연결을 먼저 지운다(보안 점검 #18)
+      markResultUnavailable('loading')
       fetched.current = { token, pending: fetchResultByToken(token) }
     }
     let active = true
@@ -60,14 +68,41 @@ export default function ResultScreen({ fallbackResult, familyName, hasFamilyCons
       if (!active) return
       if (r.ok) {
         beginCurrentResult(r.result)
-        setState({ status: 'ok', result: r.result })
+        setState({ status: 'ok', result: r.result, stored: true })
       } else {
+        markResultUnavailable(r.reason)
         setState({ status: 'gone', reason: r.reason })
       }
       setParams({}, { replace: true }) // 주소창·방문 기록에 토큰을 남기지 않는다
     })
     return () => { active = false }
   }, [token, setParams])
+
+  // 화면에 들어오거나 다시 돌아올 때(보안 점검 #19 #125):
+  // 24시간이 지났거나 로그아웃으로 지워진 결과는 숨기고, 가족이 확인해 올린 단계는 반영한다(더 높은 단계 유지).
+  useEffect(() => {
+    if (token) return undefined
+    let active = true
+    const recheck = () => {
+      if (document.visibilityState === 'hidden') return
+      if (!loadCurrentResult()) {
+        setState(s => s.stored ? { status: 'empty' } : s)
+        return
+      }
+      reconcileFamilyAnswer().then(result => {
+        if (!active || !result) return
+        setState(s => s.stored && s.result?.level !== result.level ? { status: 'ok', result, stored: true } : s)
+      }).catch(e => { if (active) setError(e.message) })
+    }
+    recheck()
+    document.addEventListener('visibilitychange', recheck)
+    window.addEventListener('focus', recheck)
+    return () => {
+      active = false
+      document.removeEventListener('visibilitychange', recheck)
+      window.removeEventListener('focus', recheck)
+    }
+  }, [token])
 
   const askFamily = async (processingConsent = false) => {
     if(sending) return
