@@ -25,6 +25,8 @@ ProtectKernelTunables=true
 ProtectControlGroups=true
 RestrictSUIDSGID=true
 LockPersonality=true
+# The web service never needs DB backups (security scan #38)
+InaccessiblePaths=/srv/family-shield/backup
 
 StandardOutput=journal
 StandardError=journal

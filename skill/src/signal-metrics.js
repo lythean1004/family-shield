@@ -6,6 +6,13 @@ import { isKnownRuleId } from '../../packages/core/src/rule-engine.js';
 const SIGNALS = new Set(Object.entries(signalIds).filter(([k]) => k.startsWith('SIG_')).map(([,v]) => v));
 const LOOKUPS = ['url_reputation', 'domain_age'];
 const RDAP = ['network_success', 'network_failure', 'cache_hit', 'unsupported', 'no_targets', 'date_known', 'date_unknown'];
+// 2026-12-04 보안 점검 #161: 하루 건수가 이보다 적으면 신호·규칙 내역 없이 건수만 내보낸다
+export const MIN_DETAIL_VOLUME = 10;
+function forEmit(row) {
+  const out = structuredClone(row);
+  if (out.completed + out.failed < MIN_DETAIL_VOLUME) { out.signals = {}; out.rules = {}; out.detail_withheld = true; }
+  return out;
+}
 const dayKey = ms => new Date(ms + 9 * 3600000).toISOString().slice(0, 10);
 const latency = () => ({ count: 0, sum: 0, max: 0, buckets: { le100: 0, le500: 0, le1500: 0, le3000: 0, over3000: 0 } });
 function addLatency(to, ms) {
@@ -60,7 +67,7 @@ export function createSignalMetrics({ clock = Date.now, emit = null } = {}) {
       const today = dayKey(clock());
       for (const [day, row] of days) {
         if (!includeToday && day >= today) continue;
-        try { emit(structuredClone(row)); days.delete(day); } catch { /* retain bounded counts for retry */ }
+        try { emit(forEmit(row)); days.delete(day); } catch { /* retain bounded counts for retry */ }
       }
     },
   };

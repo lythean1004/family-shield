@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { createSignalMetrics, analyzeCounted } from '../src/signal-metrics.js';
+import { MIN_DETAIL_VOLUME, createSignalMetrics, analyzeCounted } from '../src/signal-metrics.js';
 import { handleAnalyze, handleRequest, makeHandler } from '../src/handler.js';
 import { storedResult, createReceipts } from '../src/results.js';
 import { decide } from '../../packages/core/src/rule-engine.js';
@@ -145,4 +145,21 @@ test('HTTP web and Kakao routes share counts, closing emits a sanitized daily fr
   assert.equal(out.length, 1);
   assert.equal(out[0].completed, 2);
   assert.ok(!JSON.stringify(out).includes('kt-sms.invalid'));
+});
+
+// 2026-12-04 보안 점검 #161: 건수가 적은 날은 신호·규칙 내역을 내보내지 않는다(한 건이 특정되지 않게)
+test('small daily intervals emit counts only, without signal and rule detail', () => {
+  let now = Date.parse('2026-12-05T03:00:00Z');
+  const out = [], metrics = createSignalMetrics({ clock: () => now, emit: row => out.push(row) });
+  metrics.record({ rules: ['R11'], signals: ['SIG_DECEPTIVE_URL'] });
+  metrics.flush({ includeToday: true });
+  assert.equal(out.length, 1);
+  assert.equal(out[0].completed, 1);
+  assert.deepEqual(out[0].rules, {});
+  assert.deepEqual(out[0].signals, {});
+  assert.equal(out[0].detail_withheld, true);
+  for (let i = 0; i < MIN_DETAIL_VOLUME; i++) metrics.record({ rules: ['R11'] });
+  metrics.flush({ includeToday: true });
+  assert.equal(out[1].rules.R11, MIN_DETAIL_VOLUME);
+  assert.equal(out[1].detail_withheld, undefined);
 });

@@ -1,0 +1,14 @@
+[Unit]
+Description=Family Shield: delete DB backups before they pass 7 days (runs even if backups fail)
+
+[Service]
+Type=oneshot
+User=fsops
+Group=fsops
+ExecStart=/usr/bin/bash /srv/family-shield/repo/deploy/remote/backup-expire.sh
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateNetwork=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/family-shield/backup

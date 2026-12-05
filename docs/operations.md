@@ -68,4 +68,13 @@ ssh fs-ncp "bash /srv/family-shield/repo/deploy/remote/04-smoke-test.sh"     # �
 ssh fs-ncp "sudo journalctl -u family-shield-skill -n 30 --no-pager"          # 스킬 서버 로그
 ssh fs-ncp "cd /srv/family-shield && mv web web.bad && mv web.old web"        # 웹 되돌리기
 ssh fs-ncp "sudo cp -p /etc/family-shield/skill.env.bak /etc/family-shield/skill.env && sudo systemctl restart family-shield-skill"  # AI 키 바꾸기 전으로
+ssh fs-ncp "sudo cp -p /etc/nginx/familyshield.kr.conf.bak /etc/nginx/conf.d/familyshield.kr.conf && sudo nginx -t && sudo systemctl reload nginx"  # Nginx 설정 되돌리기
 ```
+
+### DB 백업에서 복구할 때 (2026-12-05 보안 점검 #63 #87)
+- 백업은 매일 03:30 `/srv/family-shield/backup`에 만들고, 7일이 되기 전에 매시간 지운다(백업이 실패해도 지우기는 따로 돈다).
+- 백업에는 로그인 코드·부모님 초대 코드·횟수 제한 기록이 들어 있지 않다. 복구 뒤 쓸 수 있는 코드는 없으므로 필요한 코드를 새로 발급한다(위 ‘심사용 코드 발급’).
+- 세션은 백업에 들어 있다(참여자가 복구 뒤에도 로그인 상태 유지). 백업 시각 뒤에 로그아웃한 사람의 세션이 되살아날 수 있으므로, **복구 직후 서비스를 열기 전에** 다음 중 하나를 한다.
+  - 백업 뒤 로그아웃·탈퇴한 계정을 알면: 그 계정 세션만 지운다(`delete from private.sessions where user_id = ...`).
+  - 공용 기기 문제 등으로 확실히 해야 하면: 세션 전체를 지운다(`delete from private.sessions`). 이때 참여자는 다시 가입해야 하므로(계정 되찾기 없음) 운영자가 직접 안내한다.
+- 복구는 서버 상태 변경이므로 실행 전에 확인을 받는다.
