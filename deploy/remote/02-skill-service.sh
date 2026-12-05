@@ -13,6 +13,8 @@ if sudo grep -q '^SKILL_HEADER_TOKEN=.' "$ENV_FILE" 2>/dev/null; then
 else
   TOKEN=$(openssl rand -hex 24)
   HMAC=$(openssl rand -hex 32)
+  # Create the file empty as root:root 600 before any secret is written (security scan #96)
+  sudo install -m 600 -o root -g root /dev/null "$ENV_FILE"
   sudo tee "$ENV_FILE" >/dev/null <<EOF
 # Family Shield skill server config. root:root 600, read by systemd EnvironmentFile.
 # After editing: sudo systemctl restart family-shield-skill

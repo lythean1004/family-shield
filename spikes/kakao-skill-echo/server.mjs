@@ -1,11 +1,11 @@
 // 카카오 챗봇 스킬 연결 시험용 서버 (일회성, 앱 코드 아님)
 // - 받은 글은 저장·기록하지 않는다. 글자 수와 처리 시간만 돌려준다.
-// - 요청 헤더 x-skill-token 이 시작 시 출력된 토큰과 같을 때만 답한다.
+// - 요청 헤더 x-skill-token 이 환경변수 SKILL_TEST_TOKEN(시험 전용)과 같을 때만 답한다.
+// - 토큰은 화면에 출력하지 않는다(2026-12-04 보안 점검 #126). 없으면 바로 멈춘다.
 import http from "node:http";
-import crypto from "node:crypto";
 
 const PORT = Number(process.env.PORT ?? 3000);
-const TOKEN = process.env.SKILL_TEST_TOKEN ?? crypto.randomBytes(16).toString("hex");
+const TOKEN = process.env.SKILL_TEST_TOKEN ?? "";
 const MAX_BODY = 64 * 1024;
 
 function kakaoText(text) {
@@ -58,7 +58,10 @@ const server = http.createServer((req, res) => {
   });
 });
 
+if (TOKEN.length < 16) {
+  console.error("SKILL_TEST_TOKEN(16자 이상, 시험 전용)을 환경변수로 넣고 실행하세요.");
+  process.exit(1);
+}
 server.listen(PORT, () => {
   console.log(`시험용 스킬 서버 실행 중: http://localhost:${PORT}/api/kakao-skill`);
-  if (!process.env.SKILL_TEST_TOKEN) console.log(`이번 실행의 헤더 토큰(x-skill-token): ${TOKEN}`);
 });

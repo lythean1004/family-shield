@@ -6,7 +6,10 @@ set -uo pipefail
 DOMAIN=familyshield.kr
 R="--resolve $DOMAIN:443:127.0.0.1"
 URL="https://$DOMAIN"
-TOKEN=$(sudo grep '^SKILL_HEADER_TOKEN=' /etc/family-shield/skill.env | cut -d= -f2-)
+# The token goes to curl through an owner-only header file, never argv or the screen (security scan #60)
+umask 077
+HDR="$(mktemp)"; trap 'rm -f -- "$HDR"' EXIT
+sudo -n sed -n 's/^SKILL_HEADER_TOKEN=/x-skill-token: /p' /etc/family-shield/skill.env > "$HDR"
 
 code() { curl -s -o /dev/null -w '%{http_code}' $R "$@"; }
 
@@ -19,7 +22,7 @@ echo "GET  /api/result bad token -> $(code "$URL/api/result?t=nope")  (expect 41
 BODY='{"userRequest":{"utterance":"엄마 나 폰 고장나서 새 번호로 연락해. 급하게 돈 좀 보내줘","user":{"id":"deploy-smoke-test"}}}'
 echo "POST kakao-skill with token:"
 curl -s $R -X POST "$URL/api/kakao-skill" \
-  -H "content-type: application/json" -H "x-skill-token: $TOKEN" \
+  -H "content-type: application/json" -H @"$HDR" \
   -d "$BODY" -w '\n  -> HTTP %{http_code}, %{time_total}s\n'
 
 echo "Security headers:"

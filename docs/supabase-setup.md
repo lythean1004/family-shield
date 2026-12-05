@@ -2,6 +2,8 @@
 
 작성: 2026-10-27 · 환경: Windows + Docker Desktop + npx supabase 2.122.0
 
+> **보관 문서(과거 기록).** 운영은 D36 이후 NCP VM의 PostgreSQL이다(docs/operations.md). 이 문서의 명령을 새로 쓰지 않는다.
+
 ---
 
 ## 현재 상태
@@ -155,7 +157,9 @@ npx supabase test db
 
 # 클라우드에서도 같은 마이그레이션·테스트가 적용됐는지 확인
 npx supabase db push
-npx supabase test db --db-url "postgresql://postgres:[DB_PASSWORD]@db.[project-ref].supabase.co:5432/postgres"
+# 비밀번호를 명령줄에 넣지 않는다(명령 기록·프로세스 목록에 남음). 필요하면 --linked로 연결된 프로젝트를 쓰고
+# 비밀번호는 CLI가 묻는 창에 직접 입력한다.
+npx supabase test db --linked
 ```
 
 ---

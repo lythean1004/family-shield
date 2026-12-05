@@ -53,8 +53,10 @@ systemctl is-active postgresql
 echo "== 3. role + database"
 PW="$(grep -s '^DATABASE_PASSWORD=' "$ENV_FILE" | cut -d= -f2- || true)"
 if [ -z "$PW" ]; then PW="$(openssl rand -hex 32)"; NEW_PW=1; else NEW_PW=0; fi
-# psql reads the password from stdin variable, never from argv
-sudo -u postgres psql -v ON_ERROR_STOP=1 -q -v app="$APP" -v db="$DB" -v pw="$PW" <<'SQL'
+# The password reaches psql on stdin (\set line from the printf builtin), never in argv (security scan #4).
+# psql single-quoted values: double any single quote and backslash.
+PW_Q="$(printf '%s' "$PW" | sed -e 's/\\/\\\\/g' -e "s/'/''/g")"
+{ printf '\\set pw '\''%s'\''\n' "$PW_Q"; cat <<'SQL'
 select format('create role %I login', :'app')
  where not exists (select 1 from pg_roles where rolname = :'app') \gexec
 alter role :"app" with login password :'pw' noinherit;
@@ -63,6 +65,8 @@ select format('create database %I owner %I', :'db', :'app')
 revoke all on database :"db" from public;
 grant connect on database :"db" to :"app";
 SQL
+} | sudo -u postgres psql -v ON_ERROR_STOP=1 -q -v app="$APP" -v db="$DB"
+unset PW_Q
 # roles the migrations expect; fs_app may SET ROLE into them (NOINHERIT: it gets no privileges by default)
 sudo -u postgres psql -v ON_ERROR_STOP=1 -q -d "$DB" -v app="$APP" <<'SQL'
 do $$ begin
@@ -86,7 +90,8 @@ fi
 sudo -u postgres psql -q -d "$DB" -c 'create extension if not exists pgcrypto;'
 
 echo "== 5. app config"
-touch "$ENV_FILE"; chown root:root "$ENV_FILE"; chmod 600 "$ENV_FILE"
+[ -e "$ENV_FILE" ] || install -m 600 -o root -g root /dev/null "$ENV_FILE"  # 600 from creation (#96)
+chown root:root "$ENV_FILE"; chmod 600 "$ENV_FILE"
 if [ "$NEW_PW" = 1 ]; then
   {
     echo ""
